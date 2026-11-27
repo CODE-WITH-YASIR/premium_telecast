@@ -24,12 +24,12 @@ import { SearchOverlay } from "@/components/search/SearchOverlay";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
-  { href: "/live", label: "Live TV" },
   { href: "/tamil", label: "Tamil TV", badge: "VERIFIED" },
+  { href: "/english", label: "English TV", badge: "VERIFIED" },
   { href: "/kids", label: "Kids TV" },
+  { href: "/live", label: "Live TV" },
   { href: "/guide", label: "Guide" },
   { href: "/favorites", label: "Favorites" },
-  { href: "/history", label: "History" },
 ];
 
 export function Header() {
@@ -100,8 +100,12 @@ export function Header() {
             {NAV_LINKS.map((link) => {
               const active =
                 link.href === "/kids"
-                  ? pathname === "/kids" || pathname === "/tamil-kids"
-                  : pathname === link.href;
+                  ? pathname === "/kids" || pathname === "/tamil-kids" || pathname === "/english-kids"
+                  : link.href === "/tamil"
+                    ? pathname === "/tamil" || pathname === "/tamil-movies"
+                    : link.href === "/english"
+                      ? pathname === "/english" || pathname === "/english-movies"
+                      : pathname === link.href;
               return (
                 <Link
                   key={link.href}
@@ -264,10 +268,14 @@ export function Header() {
           >
             {[
               { href: "/", label: "Home", icon: Radio },
-              { href: "/live", label: "Live TV", icon: Tv },
               { href: "/tamil", label: "Tamil Live TV (Verified)", icon: Sparkles },
-              { href: "/kids", label: "Kids TV", icon: Baby },
+              { href: "/english", label: "English Live TV (Verified)", icon: Tv },
+              { href: "/tamil-movies", label: "Tamil Movies", icon: Tv },
+              { href: "/english-movies", label: "English Movies", icon: Tv },
               { href: "/tamil-kids", label: "Tamil Kids", icon: Baby },
+              { href: "/english-kids", label: "English Kids", icon: Baby },
+              { href: "/kids", label: "All Kids TV", icon: Baby },
+              { href: "/live", label: "Global Live TV", icon: Tv },
               { href: "/guide", label: "Program Guide & EPG", icon: ListVideo },
               { href: "/favorites", label: "Favorites", icon: Heart, count: favorites.length },
               { href: "/history", label: "Watch History", icon: History, count: history.length },
@@ -316,14 +324,16 @@ export function Header() {
           <span>Home</span>
         </Link>
         <Link
-          href="/live"
+          href="/english"
           className={cn(
             "flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition",
-            pathname === "/live" ? "text-cyan-300 font-bold" : "text-slate-400 hover:text-white"
+            pathname === "/english" || pathname === "/english-movies" || pathname === "/english-kids"
+              ? "text-cyan-300 font-bold"
+              : "text-slate-400 hover:text-white"
           )}
         >
           <Tv className="h-4.5 w-4.5" />
-          <span>Live TV</span>
+          <span>English</span>
         </Link>
         <Link
           href="/tamil"

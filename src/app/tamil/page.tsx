@@ -24,14 +24,15 @@ import { formatRelativeTime, cn } from "@/lib/utils";
 
 const CATEGORIES: Array<{ id: TamilCategory | "all"; label: string }> = [
   { id: "all", label: "All Channels" },
-  { id: "Entertainment", label: "Entertainment" },
-  { id: "News", label: "News & Seithigal" },
-  { id: "Movies", label: "Movies & Cinema" },
-  { id: "Music", label: "Music & Songs" },
-  { id: "Religious", label: "Devotional & Bakthi" },
-  { id: "Kids", label: "Kids & Animation" },
-  { id: "Sports", label: "Sports" },
-  { id: "Culture", label: "Culture & Documentaries" },
+  { id: "Entertainment", label: "Tamil Entertainment" },
+  { id: "Movies", label: "Tamil Movies" },
+  { id: "Music", label: "Tamil Music" },
+  { id: "News", label: "Tamil News" },
+  { id: "Kids", label: "Tamil Kids Cartoons" },
+  { id: "Sports", label: "Tamil Sports" },
+  { id: "General", label: "Tamil General" },
+  { id: "Religious", label: "Tamil Devotional" },
+  { id: "Culture", label: "Tamil Lifestyle & Culture" },
 ];
 
 export default function TamilTvPage() {
@@ -77,6 +78,20 @@ export default function TamilTvPage() {
             <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-white/70 leading-relaxed">
               Curated and continuously verified Tamil television streams. Only healthy, playable live broadcasts are served.
             </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Link
+                href="/tamil-kids"
+                className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/35 bg-indigo-500/15 px-3.5 py-1.5 text-xs font-bold text-indigo-200 hover:bg-indigo-500/25 transition"
+              >
+                <span>Tamil Kids Hub →</span>
+              </Link>
+              <Link
+                href="/tamil-movies"
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/15 px-3.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-400/25 transition"
+              >
+                <span>Tamil Movies →</span>
+              </Link>
+            </div>
           </div>
 
           {/* Telemetry Badge & Quick Stats */}

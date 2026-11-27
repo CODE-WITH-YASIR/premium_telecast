@@ -7,6 +7,7 @@ export interface CustomChannel {
   country: string;
   language: string;
   is_active: boolean;
+  featured?: boolean;
   created_at: number;
 }
 
@@ -130,6 +131,7 @@ export const customChannelsService = {
     category?: string;
     country?: string;
     language?: string;
+    featured?: boolean;
   }): CustomChannel {
     const id = "custom_" + Math.random().toString(36).substring(2, 10);
     const channel: CustomChannel = {
@@ -138,19 +140,53 @@ export const customChannelsService = {
       stream_url: params.stream_url,
       logo: params.logo || "",
       category: params.category || "Custom",
-      country: params.country || "US",
+      country: params.country || "IN",
       language: params.language || "English",
       is_active: true,
+      featured: Boolean(params.featured),
       created_at: Date.now(),
     };
     customStore.set(id, channel);
     return channel;
   },
 
+  update(
+    id: string,
+    patch: Partial<{
+      name: string;
+      stream_url: string;
+      logo: string;
+      category: string;
+      country: string;
+      language: string;
+      is_active: boolean;
+      featured: boolean;
+    }>
+  ): CustomChannel | null {
+    const existing = customStore.get(id);
+    if (!existing) return null;
+    const updated: CustomChannel = {
+      ...existing,
+      ...patch,
+      id: existing.id,
+      created_at: existing.created_at,
+    };
+    customStore.set(id, updated);
+    return updated;
+  },
+
   toggleActive(id: string, isActive: boolean): boolean {
     const existing = customStore.get(id);
     if (!existing) return false;
     existing.is_active = isActive;
+    customStore.set(id, existing);
+    return true;
+  },
+
+  toggleFeatured(id: string, featured: boolean): boolean {
+    const existing = customStore.get(id);
+    if (!existing) return false;
+    existing.featured = featured;
     customStore.set(id, existing);
     return true;
   },

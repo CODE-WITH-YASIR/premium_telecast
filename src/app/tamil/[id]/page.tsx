@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Share2,
@@ -32,6 +33,7 @@ export default function TamilChannelDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const router = useRouter();
   const { recordWatch } = useHistory();
   const { channels: allTamilChannels } = useTamilChannels();
 
@@ -108,6 +110,15 @@ export default function TamilChannelDetailPage({
     }
   }, [channel, recordWatch]);
 
+  const { prevChannel, nextChannel } = useMemo(() => {
+    if (!channel || allTamilChannels.length < 2) return { prevChannel: null, nextChannel: null };
+    const idx = allTamilChannels.findIndex((c) => c.id === channel.id);
+    if (idx === -1) return { prevChannel: null, nextChannel: null };
+    const prev = allTamilChannels[(idx - 1 + allTamilChannels.length) % allTamilChannels.length] || null;
+    const next = allTamilChannels[(idx + 1) % allTamilChannels.length] || null;
+    return { prevChannel: prev, nextChannel: next };
+  }, [channel, allTamilChannels]);
+
   const similarChannels = useMemo(() => {
     if (!channel) return [];
     return allTamilChannels
@@ -168,7 +179,12 @@ export default function TamilChannelDetailPage({
 
       {/* Main Failover Video Player */}
       <div className="overflow-hidden rounded-2xl sm:rounded-3xl border border-white/10 bg-black shadow-2xl">
-        <TamilPlayer streams={streams} title={channel.name} />
+        <TamilPlayer
+          streams={streams}
+          title={channel.name}
+          onPreviousChannel={prevChannel ? () => router.push(`/tamil/${prevChannel.id}`) : undefined}
+          onNextChannel={nextChannel ? () => router.push(`/tamil/${nextChannel.id}`) : undefined}
+        />
       </div>
 
       {/* Channel Information Header */}

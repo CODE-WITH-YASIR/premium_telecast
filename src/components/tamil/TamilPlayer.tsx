@@ -17,6 +17,9 @@ import {
   ShieldCheck,
   Layers,
   ChevronDown,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
 } from "lucide-react";
 import { validateStreamUrl, type PlayerError } from "@/lib/player/errors";
 import { PlayerStatusBadge, type PlaybackBadgeStatus } from "@/components/player/PlayerStatusBadge";
@@ -43,12 +46,22 @@ interface TamilPlayerProps {
   }>;
   title: string;
   onPlaybackStateChange?: (state: PlaybackState) => void;
+  onPreviousChannel?: () => void;
+  onNextChannel?: () => void;
+  exploreHref?: string;
+  exploreLabel?: string;
+  enforceTamilAudio?: boolean;
 }
 
 export const TamilPlayer = memo(function TamilPlayer({
   streams,
   title,
   onPlaybackStateChange,
+  onPreviousChannel,
+  onNextChannel,
+  exploreHref = "/tamil",
+  exploreLabel = "Explore Tamil TV",
+  enforceTamilAudio = true,
 }: TamilPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -68,6 +81,9 @@ export const TamilPlayer = memo(function TamilPlayer({
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [showStreamPicker, setShowStreamPicker] = useState(false);
+  const [qualityLevels, setQualityLevels] = useState<Array<{ index: number; label: string; bitrate: number }>>([]);
+  const [selectedQuality, setSelectedQuality] = useState<number>(-1);
+  const [showQualityPicker, setShowQualityPicker] = useState(false);
 
   const currentStream = streams[activeStreamIndex] || streams[0];
 
@@ -217,6 +233,7 @@ export const TamilPlayer = memo(function TamilPlayer({
         hlsRef.current = hls;
 
         const selectTamilAudio = () => {
+          if (!enforceTamilAudio) return true;
           if (!hls.audioTracks || hls.audioTracks.length === 0) return true;
           const tracks = hls.audioTracks;
           const tamilIdx = tracks.findIndex((t) => {
@@ -240,6 +257,16 @@ export const TamilPlayer = memo(function TamilPlayer({
         hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
           if (currentSessionId !== sessionCountRef.current || !mountedRef.current) return;
           if (!selectTamilAudio()) return;
+          if (hls.levels && hls.levels.length > 0) {
+            setQualityLevels(
+              hls.levels.map((lvl, idx) => ({
+                index: idx,
+                bitrate: lvl.bitrate || 0,
+                label: lvl.height ? `${lvl.height}p` : `${Math.round((lvl.bitrate || 0) / 1000)}k`,
+              }))
+            );
+            setSelectedQuality(hls.currentLevel);
+          }
           attemptAutoplay(video, currentSessionId);
         });
 
@@ -522,11 +549,11 @@ export const TamilPlayer = memo(function TamilPlayer({
               <span>Retry Stream</span>
             </button>
             <Link
-              href="/tamil"
+              href={exploreHref}
               className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-5 py-2 text-xs font-semibold text-white hover:bg-white/10 transition"
             >
               <Tv className="h-3.5 w-3.5" />
-              <span>Explore Tamil TV</span>
+              <span>{exploreLabel}</span>
             </Link>
           </div>
         </div>
@@ -574,6 +601,17 @@ export const TamilPlayer = memo(function TamilPlayer({
           <div className="flex items-center justify-between gap-2 sm:gap-3 rounded-xl sm:rounded-2xl border border-white/10 bg-[#060709]/90 px-2.5 py-2 sm:px-4 sm:py-3 shadow-2xl backdrop-blur-2xl">
             {/* Left Controls */}
             <div className="flex items-center gap-1.5 sm:gap-2">
+              {onPreviousChannel && (
+                <button
+                  type="button"
+                  onClick={onPreviousChannel}
+                  aria-label="Previous channel"
+                  className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg sm:rounded-xl bg-white/10 text-white hover:bg-cyan-400/20 hover:text-cyan-300 transition active:scale-95"
+                >
+                  <SkipBack className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={handlePlayPause}
@@ -582,6 +620,17 @@ export const TamilPlayer = memo(function TamilPlayer({
               >
                 {isPlaying ? <Pause className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Play className="h-3.5 w-3.5 sm:h-4 sm:w-4 fill-current" />}
               </button>
+
+              {onNextChannel && (
+                <button
+                  type="button"
+                  onClick={onNextChannel}
+                  aria-label="Next channel"
+                  className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg sm:rounded-xl bg-white/10 text-white hover:bg-cyan-400/20 hover:text-cyan-300 transition active:scale-95"
+                >
+                  <SkipForward className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                </button>
+              )}
 
               <button
                 type="button"
@@ -640,7 +689,61 @@ export const TamilPlayer = memo(function TamilPlayer({
             </div>
 
             {/* Right Controls */}
-            <div className="flex items-center gap-2">
+            <div className="relative flex items-center gap-2">
+              {qualityLevels.length > 0 && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowQualityPicker((v) => !v)}
+                    className="flex h-9 items-center gap-1.5 rounded-xl bg-white/10 px-2.5 text-[11px] font-semibold text-white hover:bg-cyan-400/20 hover:text-cyan-300 transition"
+                    title="Select video quality"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    <span className="font-mono">
+                      {selectedQuality === -1
+                        ? "Auto"
+                        : qualityLevels.find((q) => q.index === selectedQuality)?.label || "HD"}
+                    </span>
+                  </button>
+                  {showQualityPicker && (
+                    <div className="absolute bottom-full right-0 mb-2 w-36 rounded-xl border border-slate-400/20 bg-[#0d1322]/95 p-1.5 shadow-2xl backdrop-blur-xl z-30">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (hlsRef.current) hlsRef.current.currentLevel = -1;
+                          setSelectedQuality(-1);
+                          setShowQualityPicker(false);
+                        }}
+                        className={cn(
+                          "flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs",
+                          selectedQuality === -1 ? "bg-cyan-400/20 text-cyan-300 font-bold" : "text-slate-200 hover:bg-white/10"
+                        )}
+                      >
+                        <span>Auto</span>
+                      </button>
+                      {qualityLevels.map((q) => (
+                        <button
+                          key={q.index}
+                          type="button"
+                          onClick={() => {
+                            if (hlsRef.current) hlsRef.current.currentLevel = q.index;
+                            setSelectedQuality(q.index);
+                            setShowQualityPicker(false);
+                          }}
+                          className={cn(
+                            "flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs",
+                            selectedQuality === q.index ? "bg-cyan-400/20 text-cyan-300 font-bold" : "text-slate-200 hover:bg-white/10"
+                          )}
+                        >
+                          <span>{q.label}</span>
+                          <span className="text-[10px] font-mono text-slate-400">{Math.round(q.bitrate / 1000)}k</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={handleManualReconnect}

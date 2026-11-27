@@ -14,6 +14,10 @@ import {
   Tv,
   ChevronDown,
   ChevronUp,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
+  Languages,
 } from "lucide-react";
 import { PlayerStatusBadge, type PlaybackBadgeStatus } from "./PlayerStatusBadge";
 import { validateStreamUrl, type PlayerError } from "@/lib/player/errors";
@@ -42,12 +46,27 @@ interface DiagnosticInfo {
   bufferedEnd?: number;
 }
 
+interface QualityOption {
+  index: number;
+  label: string;
+  height: number;
+  bitrate: number;
+}
+
+interface AudioTrackOption {
+  index: number;
+  label: string;
+  lang: string;
+}
+
 interface VideoPlayerProps {
   streamUrl: string;
   title: string;
   channelId?: string;
   isTamilOnlyChannel?: boolean;
   onStatusChange?: (status: PlayerStatus) => void;
+  onPreviousChannel?: () => void;
+  onNextChannel?: () => void;
 }
 
 function selectTamilAudioTrack(
@@ -89,6 +108,8 @@ export const VideoPlayer = memo(function VideoPlayer({
   channelId,
   isTamilOnlyChannel,
   onStatusChange,
+  onPreviousChannel,
+  onNextChannel,
 }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -96,6 +117,7 @@ export const VideoPlayer = memo(function VideoPlayer({
   const sessionCountRef = useRef(0);
   const retryCountRef = useRef(0);
   const retryTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const connectWatchdogRef = useRef<NodeJS.Timeout | null>(null);
   const hideControlsTimerRef = useRef<NodeJS.Timeout | null>(null);
   const mountedRef = useRef(true);
 
@@ -108,6 +130,11 @@ export const VideoPlayer = memo(function VideoPlayer({
   const [controlsVisible, setControlsVisible] = useState(true);
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [qualityLevels, setQualityLevels] = useState<QualityOption[]>([]);
+  const [selectedQuality, setSelectedQuality] = useState<number>(-1);
+  const [audioTracks, setAudioTracks] = useState<AudioTrackOption[]>([]);
+  const [selectedAudioTrack, setSelectedAudioTrack] = useState<number>(0);
+  const [openMenu, setOpenMenu] = useState<"quality" | "audio" | null>(null);
   const [diagnosticInfo, setDiagnosticInfo] = useState<DiagnosticInfo>({
     engine: "none",
     streamUrl,
@@ -165,6 +192,10 @@ export const VideoPlayer = memo(function VideoPlayer({
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
     }
+    if (connectWatchdogRef.current) {
+      clearTimeout(connectWatchdogRef.current);
+      connectWatchdogRef.current = null;
+    }
     if (hlsRef.current) {
       try {
         hlsRef.current.stopLoad();
@@ -184,6 +215,13 @@ export const VideoPlayer = memo(function VideoPlayer({
       } catch {
         // Safe ignore
       }
+    }
+    if (mountedRef.current) {
+      setQualityLevels([]);
+      setSelectedQuality(-1);
+      setAudioTracks([]);
+      setSelectedAudioTrack(0);
+      setOpenMenu(null);
     }
   }, []);
 
@@ -276,9 +314,49 @@ export const VideoPlayer = memo(function VideoPlayer({
           return true;
         };
 
+        const syncTracksAndLevels = () => {
+          if (hls.levels && hls.levels.length > 0) {
+            const opts: QualityOption[] = hls.levels.map((lvl, idx) => ({
+              index: idx,
+              height: lvl.height || 0,
+              bitrate: lvl.bitrate || 0,
+              label: lvl.height
+                ? `${lvl.height}p`
+                : `${Math.round((lvl.bitrate || 0) / 1000)} kbps`,
+            }));
+            setQualityLevels(opts);
+            setSelectedQuality(hls.currentLevel);
+          }
+          if (hls.audioTracks && hls.audioTracks.length > 0) {
+            const tracks: AudioTrackOption[] = hls.audioTracks.map((t, idx) => ({
+              index: idx,
+              label: t.name || t.lang || `Audio ${idx + 1}`,
+              lang: t.lang || "",
+            }));
+            setAudioTracks(tracks);
+            setSelectedAudioTrack(hls.audioTrack);
+          }
+        };
+
+        if (connectWatchdogRef.current) clearTimeout(connectWatchdogRef.current);
+        connectWatchdogRef.current = setTimeout(() => {
+          if (currentSessionId === sessionCountRef.current && mountedRef.current) {
+            safeSetStatus("error", {
+              code: "NETWORK_ERROR",
+              message: "Stream connection timed out. The source may be offline or geo-restricted.",
+              diagnostic: "Connection watchdog exceeded 20000ms",
+            });
+          }
+        }, 20000);
+
         hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
           if (currentSessionId !== sessionCountRef.current || !mountedRef.current) return;
+          if (connectWatchdogRef.current) {
+            clearTimeout(connectWatchdogRef.current);
+            connectWatchdogRef.current = null;
+          }
           if (!applyAudioSelection()) return;
+          syncTracksAndLevels();
           setIsReconnecting(false);
           attemptAutoplay(video, currentSessionId);
         });
@@ -286,6 +364,16 @@ export const VideoPlayer = memo(function VideoPlayer({
         hls.on(HlsModule.Events.AUDIO_TRACKS_UPDATED, () => {
           if (currentSessionId !== sessionCountRef.current || !mountedRef.current) return;
           applyAudioSelection();
+          syncTracksAndLevels();
+        });
+
+        hls.on(HlsModule.Events.LEVEL_SWITCHED, (_e, data) => {
+          if (currentSessionId !== sessionCountRef.current || !mountedRef.current) return;
+          if (hls.autoLevelEnabled) {
+            setSelectedQuality(-1);
+          } else {
+            setSelectedQuality(data.level);
+          }
         });
 
         hls.on(HlsModule.Events.ERROR, (_event, data) => {
@@ -573,6 +661,24 @@ export const VideoPlayer = memo(function VideoPlayer({
     }, 3500);
   }, [isPlaying]);
 
+  // Manual Quality selection
+  const handleSelectQuality = useCallback((levelIndex: number) => {
+    const hls = hlsRef.current;
+    if (!hls) return;
+    hls.currentLevel = levelIndex; // -1 = Auto
+    setSelectedQuality(levelIndex);
+    setOpenMenu(null);
+  }, []);
+
+  // Audio Track selection
+  const handleSelectAudioTrack = useCallback((trackIndex: number) => {
+    const hls = hlsRef.current;
+    if (!hls) return;
+    hls.audioTrack = trackIndex;
+    setSelectedAudioTrack(trackIndex);
+    setOpenMenu(null);
+  }, []);
+
   // Volume slider change
   const handleVolumeChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const val = parseFloat(e.target.value);
@@ -746,7 +852,19 @@ export const VideoPlayer = memo(function VideoPlayer({
         >
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#060709]/80 px-3 py-2.5 sm:px-4 sm:py-3 shadow-2xl backdrop-blur-2xl">
             {/* Left Controls */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              {onPreviousChannel && (
+                <button
+                  type="button"
+                  onClick={onPreviousChannel}
+                  aria-label="Previous channel"
+                  title="Previous channel"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white transition hover:bg-cyan-400/20 hover:text-cyan-300 active:scale-95"
+                >
+                  <SkipBack className="h-4 w-4" />
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={handlePlayPause}
@@ -755,6 +873,18 @@ export const VideoPlayer = memo(function VideoPlayer({
               >
                 {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
               </button>
+
+              {onNextChannel && (
+                <button
+                  type="button"
+                  onClick={onNextChannel}
+                  aria-label="Next channel"
+                  title="Next channel"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white transition hover:bg-cyan-400/20 hover:text-cyan-300 active:scale-95"
+                >
+                  <SkipForward className="h-4 w-4" />
+                </button>
+              )}
 
               {/* Volume & Mute */}
               <div className="flex items-center gap-1.5 group/vol">
@@ -785,7 +915,105 @@ export const VideoPlayer = memo(function VideoPlayer({
             </div>
 
             {/* Right Controls */}
-            <div className="flex items-center gap-2">
+            <div className="relative flex items-center gap-1.5 sm:gap-2">
+              {/* Audio Track Selector (when stream exposes multiple audio tracks) */}
+              {audioTracks.length > 1 && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu((m) => (m === "audio" ? null : "audio"))}
+                    aria-label="Audio tracks"
+                    title="Select Audio Track"
+                    className="flex h-9 items-center gap-1.5 rounded-xl bg-white/10 px-2.5 text-[11px] font-semibold text-white transition hover:bg-cyan-400/20 hover:text-cyan-300"
+                  >
+                    <Languages className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">
+                      {audioTracks[selectedAudioTrack]?.lang?.toUpperCase() || "Audio"}
+                    </span>
+                  </button>
+                  {openMenu === "audio" && (
+                    <div className="absolute bottom-11 right-0 z-50 w-44 rounded-xl border border-slate-400/20 bg-[#0d1322]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                      <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Audio Tracks
+                      </p>
+                      {audioTracks.map((t) => (
+                        <button
+                          key={t.index}
+                          type="button"
+                          onClick={() => handleSelectAudioTrack(t.index)}
+                          className={cn(
+                            "flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition",
+                            selectedAudioTrack === t.index
+                              ? "bg-cyan-400/20 text-cyan-300 font-bold"
+                              : "text-slate-200 hover:bg-white/10"
+                          )}
+                        >
+                          <span className="truncate">{t.label}</span>
+                          {t.lang && <span className="text-[10px] font-mono uppercase opacity-70">{t.lang}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Quality Selector (Auto + Manual HLS Levels) */}
+              {qualityLevels.length > 0 && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu((m) => (m === "quality" ? null : "quality"))}
+                    aria-label="Video quality"
+                    title="Select Video Quality"
+                    className="flex h-9 items-center gap-1.5 rounded-xl bg-white/10 px-2.5 text-[11px] font-semibold text-white transition hover:bg-cyan-400/20 hover:text-cyan-300"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    <span className="font-mono">
+                      {selectedQuality === -1
+                        ? "Auto"
+                        : qualityLevels.find((q) => q.index === selectedQuality)?.label || "HD"}
+                    </span>
+                  </button>
+                  {openMenu === "quality" && (
+                    <div className="absolute bottom-11 right-0 z-50 w-40 rounded-xl border border-slate-400/20 bg-[#0d1322]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                      <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Stream Quality
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectQuality(-1)}
+                        className={cn(
+                          "flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition",
+                          selectedQuality === -1
+                            ? "bg-cyan-400/20 text-cyan-300 font-bold"
+                            : "text-slate-200 hover:bg-white/10"
+                        )}
+                      >
+                        <span>Auto (ABR)</span>
+                      </button>
+                      {qualityLevels.map((q) => (
+                        <button
+                          key={q.index}
+                          type="button"
+                          onClick={() => handleSelectQuality(q.index)}
+                          className={cn(
+                            "flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition",
+                            selectedQuality === q.index
+                              ? "bg-cyan-400/20 text-cyan-300 font-bold"
+                              : "text-slate-200 hover:bg-white/10"
+                          )}
+                        >
+                          <span>{q.label}</span>
+                          <span className="text-[10px] font-mono text-slate-400">
+                            {Math.round(q.bitrate / 1000)}k
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={handleManualReconnect}

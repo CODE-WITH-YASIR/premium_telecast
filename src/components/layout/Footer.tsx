@@ -2,10 +2,12 @@ import Link from "next/link";
 import { Radio, Sparkles, Tv, Baby, ListVideo, Heart } from "lucide-react";
 
 const FOOTER_LINKS = [
-  { href: "/live", label: "Live TV", icon: Tv },
   { href: "/tamil", label: "Tamil TV", icon: Sparkles },
-  { href: "/kids", label: "Kids TV", icon: Baby },
+  { href: "/english", label: "English TV", icon: Tv },
+  { href: "/tamil-movies", label: "Tamil Movies", icon: Tv },
+  { href: "/english-movies", label: "English Movies", icon: Tv },
   { href: "/tamil-kids", label: "Tamil Kids", icon: Baby },
+  { href: "/english-kids", label: "English Kids", icon: Baby },
   { href: "/guide", label: "Guide", icon: ListVideo },
   { href: "/favorites", label: "Favorites", icon: Heart },
 ];

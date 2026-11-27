@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useChannels } from "@/hooks/useChannels";
 import { useTamilChannels } from "@/hooks/useTamilChannels";
+import { useEnglishChannels } from "@/hooks/useEnglishChannels";
 import { ChannelLogo } from "@/components/channel/ChannelLogo";
 import type { Channel } from "@/lib/iptv/types";
 import type { TamilChannel } from "@/lib/tamil/types";
@@ -54,6 +55,7 @@ const POPULAR_SEARCHES = [
 const SEARCH_CATEGORIES = [
   { id: "all", label: "All" },
   { id: "tamil", label: "Tamil TV", badge: "Live" },
+  { id: "english", label: "English TV", badge: "Live" },
   { id: "news", label: "News", icon: Newspaper },
   { id: "movies", label: "Movies", icon: Film },
   { id: "music", label: "Music", icon: Music },
@@ -65,6 +67,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
   const router = useRouter();
   const { channels: globalChannels } = useChannels();
   const { channels: tamilChannels } = useTamilChannels({ category: "all" });
+  const { channels: englishChannels } = useEnglishChannels({ category: "all" });
 
   const [query, setQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState<string>("all");
@@ -119,7 +122,24 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
       });
     }
 
-    // 2. Global IPTV channels
+    // 2. Verified English channels
+    for (const e of englishChannels) {
+      list.push({
+        id: e.id,
+        name: e.name,
+        logo: e.logo_url,
+        category: e.category,
+        country: e.country || "US",
+        language: "English",
+        resolution: e.resolution || "720p",
+        isTamil: false,
+        verified: e.verified ?? true,
+        href: `/english/${e.id}`,
+        searchTokens: `${e.name} ${e.category} english ${e.normalized_name || ""} ${e.country || ""} hd live`.toLowerCase(),
+      });
+    }
+
+    // 3. Global IPTV channels
     for (const g of globalChannels) {
       list.push({
         id: g.id,
@@ -137,7 +157,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
     }
 
     return list;
-  }, [tamilChannels, globalChannels]);
+  }, [tamilChannels, englishChannels, globalChannels]);
 
   // High-performance search and ranking algorithm
   const results = useMemo<UnifiedSearchItem[]>(() => {
@@ -158,6 +178,8 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
       if (filter !== "all") {
         if (filter === "tamil") {
           if (!item.isTamil) continue;
+        } else if (filter === "english") {
+          if (item.language?.toLowerCase() !== "english" || !item.verified) continue;
         } else {
           const itemCat = item.category?.toLowerCase() || "";
           if (!itemCat.includes(filter)) continue;

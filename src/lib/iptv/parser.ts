@@ -106,11 +106,28 @@ export function parseM3U(raw: string, sourceId: string): ParseResult {
     seenKeys.add(dedupeKey);
 
     const logoRaw = extractAttr(extinf, "tvg-logo");
-    const groupRaw = extractAttr(extinf, "group-title");
+    const categoryFromSource: Record<string, string> = {
+      "iptv-org-kids": "Kids",
+      "iptv-org-animation": "Animation",
+      "iptv-org-movies": "Movies",
+      "iptv-org-entertainment": "Entertainment",
+      "iptv-org-music": "Music",
+      "iptv-org-news": "News",
+      "iptv-org-sports": "Sports",
+      "iptv-org-documentary": "Documentary",
+      "iptv-org-family": "Family",
+    };
+    const groupRaw = extractAttr(extinf, "group-title") || categoryFromSource[sourceId];
     const countryRaw =
       extractAttr(extinf, "tvg-country") ||
-      (sourceId === "iptv-org-india" || sourceId === "samsung-tv-plus-in" ? "IN" : undefined);
-    const languageRaw = extractAttr(extinf, "tvg-language");
+      (sourceId === "iptv-org-india" || sourceId === "iptv-org-tamil-tn" ? "IN" : undefined);
+    const languageRaw =
+      extractAttr(extinf, "tvg-language") ||
+      (sourceId === "iptv-org-tamil" || sourceId === "iptv-org-tamil-tn"
+        ? "Tamil"
+        : sourceId === "iptv-org-english"
+          ? "English"
+          : undefined);
     const tvgId = extractAttr(extinf, "tvg-id");
     const tvgName = extractAttr(extinf, "tvg-name");
     const chno = extractAttr(extinf, "tvg-chno");

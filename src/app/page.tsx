@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useChannels } from "@/hooks/useChannels";
 import { useTamilChannels } from "@/hooks/useTamilChannels";
+import { useEnglishChannels } from "@/hooks/useEnglishChannels";
 import { useFavorites } from "@/hooks/useFavorites";
 import { useHistory } from "@/hooks/useHistory";
 import { useAuth } from "@/context/AuthContext";
@@ -10,14 +11,16 @@ import { getCategories, getCountries, getLanguages, filterKidsChannels, filterTa
 import { Hero } from "@/components/home/Hero";
 import { SectionHeading, ChannelRail, FacetPills } from "@/components/home/Sections";
 import { TamilChannelCard } from "@/components/tamil/TamilChannelCard";
+import { EnglishChannelCard } from "@/components/english/EnglishChannelCard";
 import { ChannelGridSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/States";
-import { Tv, Radio, Sparkles, Zap, Globe, Baby, Search } from "lucide-react";
+import { Tv, Radio, Sparkles, Zap, Globe, Baby, Film } from "lucide-react";
 import Link from "next/link";
 
 export default function HomePage() {
   const { channels, loading, error, refresh } = useChannels();
   const { channels: tamilChannels } = useTamilChannels();
+  const { channels: englishChannels } = useEnglishChannels();
   const { favoriteIds } = useFavorites();
   const { entries: historyEntries } = useHistory();
   const { user, isAuthenticated } = useAuth();
@@ -207,7 +210,27 @@ export default function HomePage() {
           </Link>
 
           <Link
-            href="/kids"
+            href="/english"
+            className="group relative overflow-hidden rounded-2xl border border-cyan-400/20 bg-gradient-to-br from-cyan-500/12 via-[#11192c]/85 to-[#090e1a]/95 p-4 sm:p-5 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-cyan-400/50 hover:shadow-[0_14px_32px_-10px_rgba(34,211,238,0.28)]"
+          >
+            <div className="flex items-center justify-between">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/15 border border-cyan-400/30 text-cyan-300">
+                <Globe className="h-5 w-5" />
+              </span>
+              <span className="rounded-full bg-emerald-500/15 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                {englishChannels.length > 0 ? `${englishChannels.length} LIVE` : "VERIFIED"}
+              </span>
+            </div>
+            <h3 className="mt-3 text-sm sm:text-base font-extrabold text-slate-50 group-hover:text-cyan-300 transition">
+              English Live TV
+            </h3>
+            <p className="mt-0.5 text-[11px] sm:text-xs text-slate-400">
+              Verified movies, kids, news &amp; sports
+            </p>
+          </Link>
+
+          <Link
+            href="/english-kids"
             className="group relative overflow-hidden rounded-2xl border border-indigo-400/20 bg-gradient-to-br from-indigo-500/15 via-[#11192c]/85 to-[#090e1a]/95 p-4 sm:p-5 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-indigo-400/50 hover:shadow-[0_14px_32px_-10px_rgba(129,140,248,0.28)]"
           >
             <div className="flex items-center justify-between">
@@ -215,54 +238,34 @@ export default function HomePage() {
                 <Baby className="h-5 w-5" />
               </span>
               <span className="rounded-full bg-indigo-400/15 border border-indigo-400/30 px-2 py-0.5 text-[10px] font-bold text-indigo-200">
-                KIDS HUB
+                KIDS HUBS
               </span>
             </div>
             <h3 className="mt-3 text-sm sm:text-base font-extrabold text-slate-50 group-hover:text-indigo-300 transition">
               Kids &amp; Cartoons
             </h3>
             <p className="mt-0.5 text-[11px] sm:text-xs text-slate-400">
-              Sony YAY, Chithiram, WOW Kidz &amp; more
+              Separate Tamil Kids &amp; English Kids
             </p>
           </Link>
 
           <Link
-            href="/live"
-            className="group relative overflow-hidden rounded-2xl border border-cyan-400/20 bg-gradient-to-br from-cyan-500/12 via-[#11192c]/85 to-[#090e1a]/95 p-4 sm:p-5 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-cyan-400/50 hover:shadow-[0_14px_32px_-10px_rgba(34,211,238,0.28)]"
-          >
-            <div className="flex items-center justify-between">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/15 border border-cyan-400/30 text-cyan-300">
-                <Globe className="h-5 w-5" />
-              </span>
-              <span className="rounded-full bg-cyan-400/15 border border-cyan-400/30 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
-                GLOBAL
-              </span>
-            </div>
-            <h3 className="mt-3 text-sm sm:text-base font-extrabold text-slate-50 group-hover:text-cyan-300 transition">
-              World Live TV
-            </h3>
-            <p className="mt-0.5 text-[11px] sm:text-xs text-slate-400">
-              {channels.length.toLocaleString()} live international channels
-            </p>
-          </Link>
-
-          <Link
-            href="/search"
+            href="/english-movies"
             className="group relative overflow-hidden rounded-2xl border border-[#ff5e3a]/20 bg-gradient-to-br from-[#ff5e3a]/12 via-[#11192c]/85 to-[#090e1a]/95 p-4 sm:p-5 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-[#ff5e3a]/50 hover:shadow-[0_14px_32px_-10px_rgba(255,94,58,0.25)]"
           >
             <div className="flex items-center justify-between">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ff5e3a]/15 border border-[#ff5e3a]/30 text-[#ff8a6b]">
-                <Search className="h-5 w-5" />
+                <Film className="h-5 w-5" />
               </span>
-              <span className="rounded-full bg-slate-800/90 border border-slate-400/20 px-2 py-0.5 text-[10px] font-mono font-bold text-slate-300">
-                ⌘K
+              <span className="rounded-full bg-amber-400/15 border border-amber-400/30 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                CINEMA
               </span>
             </div>
             <h3 className="mt-3 text-sm sm:text-base font-extrabold text-slate-50 group-hover:text-[#ff8a6b] transition">
-              Instant Discovery
+              Movies Hubs
             </h3>
             <p className="mt-0.5 text-[11px] sm:text-xs text-slate-400">
-              Search by language, country or genre
+              Tamil Cinema &amp; English Movies
             </p>
           </Link>
         </section>
@@ -295,16 +298,37 @@ export default function HomePage() {
         {tamilChannels.length > 0 && (
           <section>
             <SectionHeading
-              title="Tamil Live TV — 100% Playable Streams"
-              subtitle="Curated and continuously verified Tamil broadcasts with zero buffering"
+              title="Tamil Live TV — Verified Playable Streams"
+              subtitle="Strict Tamil-language broadcasts verified for real playback"
               href="/tamil"
-              badge="VERIFIED"
+              badge="TAMIL"
             />
             <div className="relative -mx-2 px-2">
               <div className="flex gap-4 overflow-x-auto pb-5 pt-1 scroll-smooth no-scrollbar [mask-image:linear-gradient(to_right,black_92%,transparent)]">
                 {tamilChannels.slice(0, 18).map((channel) => (
                   <div key={channel.id} className="w-52 shrink-0 sm:w-60">
                     <TamilChannelCard channel={channel} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Verified English Live TV Rail */}
+        {englishChannels.length > 0 && (
+          <section>
+            <SectionHeading
+              title="English Live TV — Verified Playable Streams"
+              subtitle="English entertainment, movies, kids cartoons, news & documentaries"
+              href="/english"
+              badge="ENGLISH"
+            />
+            <div className="relative -mx-2 px-2">
+              <div className="flex gap-4 overflow-x-auto pb-5 pt-1 scroll-smooth no-scrollbar [mask-image:linear-gradient(to_right,black_92%,transparent)]">
+                {englishChannels.slice(0, 18).map((channel) => (
+                  <div key={channel.id} className="w-52 shrink-0 sm:w-60">
+                    <EnglishChannelCard channel={channel} />
                   </div>
                 ))}
               </div>

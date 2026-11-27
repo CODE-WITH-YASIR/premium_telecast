@@ -2,6 +2,7 @@
 
 import { use, useEffect, useMemo, useState, useRef, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, Share2, Radio, AlertTriangle, ShieldCheck, Zap, Sparkles } from "lucide-react";
 import { useChannel } from "@/hooks/useChannel";
 import { useChannels } from "@/hooks/useChannels";
@@ -18,6 +19,7 @@ import { EmptyState } from "@/components/ui/States";
 
 export default function ChannelDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const router = useRouter();
   const { channel, loading, notFound } = useChannel(id);
   const { channels } = useChannels();
   const { recordWatch } = useHistory();
@@ -27,6 +29,13 @@ export default function ChannelDetailPage({ params }: { params: Promise<{ id: st
     () => (channel ? getSimilarChannels(channel, channels) : []),
     [channel, channels]
   );
+  const prevChannel = useMemo(() => {
+    if (!channel || channels.length < 2) return null;
+    const idx = channels.findIndex((c) => c.id === channel.id);
+    if (idx === -1) return null;
+    return channels[(idx - 1 + channels.length) % channels.length] ?? null;
+  }, [channel, channels]);
+
   const nextChannel = useMemo(
     () => (channel ? getNextChannel(channel, channels) : null),
     [channel, channels]
@@ -113,8 +122,11 @@ export default function ChannelDetailPage({ params }: { params: Promise<{ id: st
           isTamilOnlyChannel={
             channel.language?.toLowerCase().includes("tam") ||
             channel.languageCode === "tam" ||
-            channel.sourceId === "iptv-org-tamil"
+            channel.sourceId === "iptv-org-tamil" ||
+            channel.sourceId === "iptv-org-tamil-tn"
           }
+          onPreviousChannel={prevChannel ? () => router.push(`/channel/${prevChannel.id}`) : undefined}
+          onNextChannel={nextChannel ? () => router.push(`/channel/${nextChannel.id}`) : undefined}
         />
       </div>
 

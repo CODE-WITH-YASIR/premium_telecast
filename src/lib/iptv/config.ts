@@ -32,15 +32,68 @@ function parseSourcesFromEnv(raw: string | undefined): PlaylistSource[] {
 }
 
 const DEFAULT_SOURCES: PlaylistSource[] = [
+  // Tamil Sources
   {
     id: "iptv-org-tamil",
     label: "IPTV-Org — Tamil Language",
     url: "https://iptv-org.github.io/iptv/languages/tam.m3u",
   },
   {
+    id: "iptv-org-tamil-tn",
+    label: "IPTV-Org — Tamil Nadu (in-tn)",
+    url: "https://iptv-org.github.io/iptv/subdivisions/in-tn.m3u",
+  },
+  // English Source
+  {
+    id: "iptv-org-english",
+    label: "IPTV-Org — English Language",
+    url: "https://iptv-org.github.io/iptv/languages/eng.m3u",
+  },
+  // Global Category Sources
+  {
     id: "iptv-org-kids",
     label: "IPTV-Org — Kids Channels",
     url: "https://iptv-org.github.io/iptv/categories/kids.m3u",
+  },
+  {
+    id: "iptv-org-animation",
+    label: "IPTV-Org — Animation Channels",
+    url: "https://iptv-org.github.io/iptv/categories/animation.m3u",
+  },
+  {
+    id: "iptv-org-movies",
+    label: "IPTV-Org — Movies Channels",
+    url: "https://iptv-org.github.io/iptv/categories/movies.m3u",
+  },
+  {
+    id: "iptv-org-entertainment",
+    label: "IPTV-Org — Entertainment Channels",
+    url: "https://iptv-org.github.io/iptv/categories/entertainment.m3u",
+  },
+  {
+    id: "iptv-org-music",
+    label: "IPTV-Org — Music Channels",
+    url: "https://iptv-org.github.io/iptv/categories/music.m3u",
+  },
+  {
+    id: "iptv-org-news",
+    label: "IPTV-Org — News Channels",
+    url: "https://iptv-org.github.io/iptv/categories/news.m3u",
+  },
+  {
+    id: "iptv-org-sports",
+    label: "IPTV-Org — Sports Channels",
+    url: "https://iptv-org.github.io/iptv/categories/sports.m3u",
+  },
+  {
+    id: "iptv-org-documentary",
+    label: "IPTV-Org — Documentary Channels",
+    url: "https://iptv-org.github.io/iptv/categories/documentary.m3u",
+  },
+  {
+    id: "iptv-org-family",
+    label: "IPTV-Org — Family Channels",
+    url: "https://iptv-org.github.io/iptv/categories/family.m3u",
   },
   {
     id: "iptv-org-india",
@@ -52,28 +105,19 @@ const DEFAULT_SOURCES: PlaylistSource[] = [
     label: "IPTV-Org — All Channels",
     url: "https://iptv-org.github.io/iptv/index.m3u",
   },
-  {
-    id: "free-tv-iptv",
-    label: "Free-TV — Global FTA Channels",
-    url: "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8",
-  },
-  {
-    id: "samsung-tv-plus-in",
-    label: "Samsung TV Plus — India FAST",
-    url: "https://raw.githubusercontent.com/amazeyourself/m3u/main/samsungtvplus/in.m3u",
-  },
 ];
 
 const envSources = parseSourcesFromEnv(process.env.IPTV_PLAYLIST_SOURCES);
 export const PLAYLIST_SOURCES: PlaylistSource[] = envSources.length > 0 ? envSources : DEFAULT_SOURCES;
 
 /**
- * Optional EPG (XMLTV) source. Left unset by default — see lib/epg.
+ * Optional EPG (XMLTV) source & iptv-org EPG repository metadata.
  * NEXT_PUBLIC_-prefixed deliberately: the guide page (a client component)
- * reads this directly to decide whether to render "guide unavailable" — it's
- * a UI-only presence check, not a secret, unlike PLAYLIST_SOURCES above.
+ * reads this directly.
  */
 export const EPG_SOURCE_URL = process.env.NEXT_PUBLIC_EPG_URL || "";
+export const EPG_REPO_URL = "https://github.com/iptv-org/epg";
+export const IPTV_ORG_GUIDES_URL = "https://iptv-org.github.io/api/guides.json";
 
 export const FETCH_TIMEOUT_MS = 12_000;
 export const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes

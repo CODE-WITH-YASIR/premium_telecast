@@ -62,17 +62,30 @@ export async function fetchAllChannels(signal: AbortSignal): Promise<FetchChanne
   );
 
   // Merge + cross-source dedupe by stream URL, preserving first-seen order
-  // (source order in config, then playlist order within a source).
-  const seen = new Set<string>();
-  const channels: Channel[] = [];
+  // while enriching missing metadata (group, language, country, logo, tvgId) from later sources.
+  const byUrl = new Map<string, Channel>();
   for (const result of sourceResults) {
     for (const channel of result.channels) {
       const key = channel.streamUrl.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      channels.push(channel);
+      const existing = byUrl.get(key);
+      if (!existing) {
+        byUrl.set(key, channel);
+      } else {
+        if (!existing.group && channel.group) existing.group = channel.group;
+        if (!existing.language && channel.language) {
+          existing.language = channel.language;
+          existing.languageCode = channel.languageCode;
+        }
+        if (!existing.country && channel.country) {
+          existing.country = channel.country;
+          existing.countryCode = channel.countryCode;
+        }
+        if (!existing.logo && channel.logo) existing.logo = channel.logo;
+        if (!existing.tvgId && channel.tvgId) existing.tvgId = channel.tvgId;
+      }
     }
   }
+  const channels = Array.from(byUrl.values());
 
   // Stable sort by name for deterministic, predictable ordering across refreshes.
   channels.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));

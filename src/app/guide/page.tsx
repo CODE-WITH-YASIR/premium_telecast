@@ -42,6 +42,8 @@ export default function GuidePage() {
   const debouncedSearch = useDebounce(search, 180);
   const [selectedGenre, setSelectedGenre] = useState("All");
   const [viewMode, setViewMode] = useState<"timeline" | "list">("timeline");
+  const [epgMatches, setEpgMatches] = useState<Record<string, { site: string; site_name: string; lang: string }>>({});
+  const [epgIndexedTotal, setEpgIndexedTotal] = useState<number>(0);
 
   // Current hourly time calculation for timeline progress bar
   const [currentProgress, setCurrentProgress] = useState(50);
@@ -85,6 +87,26 @@ export default function GuidePage() {
   }, [channels, selectedGenre, debouncedSearch]);
 
   const displayChannels = useMemo(() => filteredChannels.slice(0, 80), [filteredChannels]);
+
+  useEffect(() => {
+    const ids = displayChannels
+      .map((c) => c.tvgId)
+      .filter((id): id is string => Boolean(id))
+      .slice(0, 60);
+    if (ids.length === 0) return;
+
+    fetch(`/api/epg?ids=${encodeURIComponent(ids.join(","))}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.matches) {
+          setEpgMatches((prev) => ({ ...prev, ...data.matches }));
+        }
+        if (typeof data?.totalIndexedChannels === "number") {
+          setEpgIndexedTotal(data.totalIndexedChannels);
+        }
+      })
+      .catch(() => {});
+  }, [displayChannels]);
 
   return (
     <div className="page-container pt-6 sm:pt-8">
@@ -142,9 +164,11 @@ export default function GuidePage() {
               <ShieldCheck className="h-4.5 w-4.5" />
             </div>
             <div>
-              <p className="text-xs font-semibold text-white">Verified 24/7 Live Stream Directory</p>
+              <p className="text-xs font-semibold text-white">
+                Verified 24/7 Live Stream Directory {epgIndexedTotal > 0 ? `· ${epgIndexedTotal.toLocaleString()} iptv-org EPG guides indexed` : ""}
+              </p>
               <p className="text-[11px] text-white/50 mt-0.5">
-                Stations are displayed with live playback telemetry. External XMLTV schedule feeds are offline for this provider, so channels reflect verified 24/7 continuous relays with zero fake data.
+                Stations display real iptv-org/epg guide source mappings where available alongside verified live relays with zero fabricated schedules.
               </p>
             </div>
           </div>
@@ -250,7 +274,12 @@ export default function GuidePage() {
                       <span className="font-mono text-white/50 text-[10px]">24/7 Continuous Feed</span>
                     </div>
                     <p className="text-xs font-semibold text-white/90 truncate">
-                      {channel.name} — Live Satellite Relay
+                      {(() => {
+                        const epgInfo = channel.tvgId ? epgMatches[channel.tvgId] : undefined;
+                        return epgInfo
+                          ? `${channel.name} — EPG Source: ${epgInfo.site_name} (${epgInfo.site})`
+                          : `${channel.name} — Live Satellite Relay`;
+                      })()}
                     </p>
                     {/* Live Progress Bar */}
                     <div className="mt-2 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
