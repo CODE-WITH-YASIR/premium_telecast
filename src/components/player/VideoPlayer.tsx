@@ -8,6 +8,7 @@ import {
   Volume2,
   VolumeX,
   Maximize,
+  Minimize,
   RotateCw,
   AlertTriangle,
   Loader2,
@@ -129,6 +130,8 @@ export const VideoPlayer = memo(function VideoPlayer({
   const [volume, setVolume] = useState(1);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const lastTapRef = useRef<number>(0);
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [qualityLevels, setQualityLevels] = useState<QualityOption[]>([]);
@@ -630,17 +633,144 @@ export const VideoPlayer = memo(function VideoPlayer({
     }
   }, []);
 
-  // Handle Fullscreen
-  const handleFullscreen = useCallback(() => {
-    const container = containerRef.current;
-    if (!container) return;
+  // Controls visibility management
+  const resetHideTimer = useCallback(() => {
+    setControlsVisible(true);
+    if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current);
+    hideControlsTimerRef.current = setTimeout(() => {
+      if (isPlaying) setControlsVisible(false);
+    }, 3500);
+  }, [isPlaying]);
 
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      void container.requestFullscreen?.();
+  // Fullscreen state listener (supporting standard Fullscreen API and iOS Safari WebKit events)
+  useEffect(() => {
+    const video = videoRef.current;
+    const checkFullscreenState = () => {
+      const isFs = Boolean(
+        document.fullscreenElement ||
+          (document as unknown as { webkitFullscreenElement?: Element }).webkitFullscreenElement ||
+          (video as unknown as { webkitDisplayingFullscreen?: boolean })?.webkitDisplayingFullscreen
+      );
+      setIsFullscreen(isFs);
+    };
+
+    const onWebKitBegin = () => setIsFullscreen(true);
+    const onWebKitEnd = () => setIsFullscreen(false);
+
+    document.addEventListener("fullscreenchange", checkFullscreenState);
+    document.addEventListener("webkitfullscreenchange", checkFullscreenState);
+    if (video) {
+      video.addEventListener("webkitbeginfullscreen", onWebKitBegin);
+      video.addEventListener("webkitendfullscreen", onWebKitEnd);
+    }
+
+    return () => {
+      document.removeEventListener("fullscreenchange", checkFullscreenState);
+      document.removeEventListener("webkitfullscreenchange", checkFullscreenState);
+      if (video) {
+        video.removeEventListener("webkitbeginfullscreen", onWebKitBegin);
+        video.removeEventListener("webkitendfullscreen", onWebKitEnd);
+      }
+    };
+  }, []);
+
+  // Handle Fullscreen across desktop, Android Chrome, and iOS Safari
+  const handleFullscreen = useCallback(async () => {
+    const container = containerRef.current;
+    const video = videoRef.current;
+    if (!container && !video) return;
+
+    const doc = document as unknown as {
+      fullscreenElement?: Element;
+      webkitFullscreenElement?: Element;
+      exitFullscreen?: () => Promise<void>;
+      webkitExitFullscreen?: () => Promise<void>;
+    };
+
+    const isCurrentFs = Boolean(
+      doc.fullscreenElement ||
+        doc.webkitFullscreenElement ||
+        (video as unknown as { webkitDisplayingFullscreen?: boolean })?.webkitDisplayingFullscreen
+    );
+
+    try {
+      if (isCurrentFs) {
+        if (doc.exitFullscreen) {
+          await doc.exitFullscreen();
+        } else if (doc.webkitExitFullscreen) {
+          await doc.webkitExitFullscreen();
+        }
+        setIsFullscreen(false);
+        try {
+          const orient = screen.orientation as unknown as { unlock?: () => void };
+          orient?.unlock?.();
+        } catch {
+          // Ignore orientation unlock errors
+        }
+      } else {
+        // Priority 1: Container requestFullscreen
+        if (container?.requestFullscreen) {
+          await container.requestFullscreen();
+          setIsFullscreen(true);
+        } else if (
+          container &&
+          (container as unknown as { webkitRequestFullscreen?: () => Promise<void> }).webkitRequestFullscreen
+        ) {
+          await (container as unknown as { webkitRequestFullscreen: () => Promise<void> }).webkitRequestFullscreen();
+          setIsFullscreen(true);
+        } else if (
+          video &&
+          (video as unknown as { webkitEnterFullscreen?: () => void }).webkitEnterFullscreen
+        ) {
+          // iOS Safari native video fullscreen on iPhone
+          (video as unknown as { webkitEnterFullscreen: () => void }).webkitEnterFullscreen();
+          setIsFullscreen(true);
+        }
+
+        // On mobile devices, lock orientation to landscape if supported
+        try {
+          const orient = screen.orientation as unknown as {
+            lock?: (orientation: string) => Promise<void>;
+          };
+          if (orient && typeof orient.lock === "function") {
+            void orient.lock("landscape").catch(() => {});
+          }
+        } catch {
+          // Ignore orientation lock rejection
+        }
+      }
+    } catch {
+      // Fallback for iOS Safari if container request was rejected
+      if (
+        video &&
+        (video as unknown as { webkitEnterFullscreen?: () => void }).webkitEnterFullscreen
+      ) {
+        try {
+          (video as unknown as { webkitEnterFullscreen: () => void }).webkitEnterFullscreen();
+          setIsFullscreen(true);
+        } catch {
+          // Ignore
+        }
+      }
     }
   }, []);
+
+  // Mobile double-tap gesture to toggle fullscreen
+  const handleTouchEnd = useCallback(
+    (e: React.TouchEvent) => {
+      if ((e.target as HTMLElement)?.closest?.("button, input, a, select")) return;
+      const now = Date.now();
+      if (now - lastTapRef.current < 320) {
+        e.preventDefault();
+        void handleFullscreen();
+        lastTapRef.current = 0;
+      } else {
+        lastTapRef.current = now;
+        resetHideTimer();
+      }
+    },
+    [handleFullscreen, resetHideTimer]
+  );
 
   // Handle Picture-in-Picture
   const handlePip = useCallback(async () => {
@@ -665,15 +795,6 @@ export const VideoPlayer = memo(function VideoPlayer({
     teardownPlayer();
     void initStream(streamUrl, currentSessionId);
   }, [streamUrl, initStream, teardownPlayer]);
-
-  // Controls visibility management
-  const resetHideTimer = useCallback(() => {
-    setControlsVisible(true);
-    if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current);
-    hideControlsTimerRef.current = setTimeout(() => {
-      if (isPlaying) setControlsVisible(false);
-    }, 3500);
-  }, [isPlaying]);
 
   // Manual Quality selection
   const handleSelectQuality = useCallback((levelIndex: number) => {
@@ -740,7 +861,11 @@ export const VideoPlayer = memo(function VideoPlayer({
       data-player-container
       onMouseMove={resetHideTimer}
       onClick={resetHideTimer}
-      className="group relative aspect-video w-full overflow-hidden rounded-3xl border border-white/10 bg-black shadow-2xl select-none"
+      onTouchEnd={handleTouchEnd}
+      className={cn(
+        "group relative aspect-video w-full overflow-hidden rounded-3xl border border-white/10 bg-black shadow-2xl select-none",
+        isFullscreen && "rounded-none border-none max-w-none max-h-none"
+      )}
     >
       <video
         ref={videoRef}
@@ -856,11 +981,41 @@ export const VideoPlayer = memo(function VideoPlayer({
         </div>
       )}
 
+      {/* Top Floating Mobile & Desktop HUD (Channel Info & Quick Fullscreen Button) */}
+      {status !== "loading" && status !== "error" && (
+        <div
+          className={cn(
+            "absolute inset-x-0 top-0 flex items-center justify-between p-2.5 sm:p-4 z-20 transition-opacity duration-300 pointer-events-none safe-p-mobile-hud",
+            controlsVisible ? "opacity-100" : "opacity-0"
+          )}
+        >
+          <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-black/70 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-[11px] font-bold text-emerald-300 backdrop-blur-xl shadow-lg">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              LIVE
+            </span>
+            <span className="max-w-[150px] sm:max-w-[280px] truncate rounded-full border border-white/10 bg-black/70 px-2.5 py-0.5 sm:px-3 sm:py-1 text-[11px] sm:text-xs font-semibold text-white/90 backdrop-blur-xl shadow-lg">
+              {title}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleFullscreen}
+            aria-label={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+            title={isFullscreen ? "Exit Fullscreen (F)" : "Enter Fullscreen (F)"}
+            className="pointer-events-auto flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-white/15 bg-black/70 text-white backdrop-blur-xl shadow-lg transition hover:bg-white/20 active:scale-95 touch-manipulation"
+          >
+            {isFullscreen ? <Minimize className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Maximize className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
+          </button>
+        </div>
+      )}
+
       {/* Liquid Glass HUD Player Controls */}
       {status !== "loading" && status !== "error" && (
         <div
           className={cn(
-            "absolute inset-x-0 bottom-0 p-3 sm:p-5 transition-opacity duration-300",
+            "absolute inset-x-0 bottom-0 p-2.5 sm:p-5 transition-opacity duration-300 safe-p-mobile-hud",
             controlsVisible ? "opacity-100" : "opacity-0 pointer-events-none"
           )}
         >
@@ -1053,11 +1208,11 @@ export const VideoPlayer = memo(function VideoPlayer({
               <button
                 type="button"
                 onClick={handleFullscreen}
-                aria-label="Toggle fullscreen"
-                title="Fullscreen (F)"
-                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white transition hover:bg-white/20"
+                aria-label={isFullscreen ? "Exit fullscreen" : "Toggle fullscreen"}
+                title={isFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"}
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white transition hover:bg-white/20 active:scale-95 touch-manipulation"
               >
-                <Maximize className="h-4 w-4" />
+                {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
               </button>
             </div>
           </div>

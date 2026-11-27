@@ -310,13 +310,13 @@ export function Header() {
 
       {/* Mobile Bottom Navigation Dock */}
       <nav
-        className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-slate-400/15 bg-[#070a12]/90 px-2 pb-safe backdrop-blur-2xl shadow-[0_-8px_32px_rgba(2,6,23,0.6)] lg:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-slate-400/15 bg-[#070a12]/95 px-2 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-2xl shadow-[0_-8px_32px_rgba(2,6,23,0.6)] lg:hidden"
         aria-label="Mobile quick actions"
       >
         <Link
           href="/"
           className={cn(
-            "flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition",
+            "flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition touch-manipulation",
             pathname === "/" ? "text-cyan-300 font-bold" : "text-slate-400 hover:text-white"
           )}
         >
@@ -326,7 +326,7 @@ export function Header() {
         <Link
           href="/english"
           className={cn(
-            "flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition",
+            "flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition touch-manipulation",
             pathname === "/english" || pathname === "/english-movies" || pathname === "/english-kids"
               ? "text-cyan-300 font-bold"
               : "text-slate-400 hover:text-white"
@@ -338,7 +338,7 @@ export function Header() {
         <Link
           href="/tamil"
           className={cn(
-            "flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition",
+            "flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition touch-manipulation",
             pathname === "/tamil" ? "text-amber-300 font-bold" : "text-slate-400 hover:text-white"
           )}
         >
@@ -348,7 +348,7 @@ export function Header() {
         <Link
           href="/kids"
           className={cn(
-            "flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition",
+            "flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition touch-manipulation",
             pathname === "/kids" || pathname === "/tamil-kids" ? "text-indigo-300 font-bold" : "text-slate-400 hover:text-white"
           )}
         >
@@ -358,7 +358,7 @@ export function Header() {
         <Link
           href="/favorites"
           className={cn(
-            "relative flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition",
+            "relative flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition touch-manipulation",
             pathname === "/favorites" ? "text-rose-400 font-bold" : "text-slate-400 hover:text-white"
           )}
         >
