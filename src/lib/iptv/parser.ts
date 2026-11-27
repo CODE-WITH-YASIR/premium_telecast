@@ -27,7 +27,13 @@ function isLikelyValidUrl(value: string): boolean {
   if (!value) return false;
   try {
     const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
+    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    // Skip non-stream webpage URLs (e.g. YouTube channel links in Free-TV) that HLS.js cannot play directly
+    const host = url.hostname.toLowerCase();
+    if (host === "youtube.com" || host === "www.youtube.com" || host === "youtu.be") {
+      return false;
+    }
+    return true;
   } catch {
     return false;
   }
@@ -101,7 +107,9 @@ export function parseM3U(raw: string, sourceId: string): ParseResult {
 
     const logoRaw = extractAttr(extinf, "tvg-logo");
     const groupRaw = extractAttr(extinf, "group-title");
-    const countryRaw = extractAttr(extinf, "tvg-country");
+    const countryRaw =
+      extractAttr(extinf, "tvg-country") ||
+      (sourceId === "iptv-org-india" || sourceId === "samsung-tv-plus-in" ? "IN" : undefined);
     const languageRaw = extractAttr(extinf, "tvg-language");
     const tvgId = extractAttr(extinf, "tvg-id");
     const tvgName = extractAttr(extinf, "tvg-name");

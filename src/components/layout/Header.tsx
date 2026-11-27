@@ -78,8 +78,8 @@ export function Header() {
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-1.5">
-                <span className="text-base font-black tracking-tight text-white leading-none">
-                  PREMIUM <span className="bg-gradient-to-r from-primary to-orange-400 bg-clip-text text-transparent">TV</span>
+                <span className="text-sm sm:text-base font-black tracking-tight text-white leading-none">
+                  NIYAN <span className="bg-gradient-to-r from-primary to-orange-400 bg-clip-text text-transparent">LIVE STREAM</span>
                 </span>
                 <span className="hidden sm:inline-flex items-center rounded-full bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.2 text-[9px] font-bold text-emerald-400">
                   LIVE

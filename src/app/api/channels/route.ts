@@ -62,7 +62,13 @@ export async function GET(request: Request) {
       console.warn("Could not load custom channels:", e);
     }
 
-    const mergedChannels = [...customChannelsList, ...result.channels];
+    const seenStreamUrls = new Set(
+      customChannelsList.map((c) => c.streamUrl.trim().toLowerCase())
+    );
+    const mergedChannels = [
+      ...customChannelsList,
+      ...result.channels.filter((c) => !seenStreamUrls.has(c.streamUrl.trim().toLowerCase())),
+    ];
     const sanitizedChannels = filterStrictPogoAndChutti(mergedChannels);
 
     return NextResponse.json(

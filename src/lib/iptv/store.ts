@@ -3,7 +3,7 @@
 import { CACHE_TTL_MS, AUTO_REFRESH_INTERVAL_MS } from "./config";
 import type { Channel, SourceResult } from "./types";
 
-const CACHE_KEY = "premium-live-tv:channel-cache:v1";
+const CACHE_KEY = "niyan-live-stream:channel-cache:v1";
 
 interface ChannelsApiResponse {
   channels: Channel[];

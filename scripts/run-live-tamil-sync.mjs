@@ -1,15 +1,44 @@
 import fs from "node:fs";
 import path from "node:path";
-import https from "node:https";
-import http from "node:http";
 
-const SOURCE_URL = "https://iptv-org.github.io/iptv/languages/tam.m3u";
-const CONCURRENCY = 6;
+const SOURCE_URLS = [
+  {
+    id: "iptv-org-tam",
+    url: "https://iptv-org.github.io/iptv/languages/tam.m3u",
+  },
+];
+
+const EXTRA_TAMIL_FAST_CHANNELS = [
+  {
+    tvgId: "IN39000282A",
+    tvgName: "Thalaivar Hits",
+    tvgLogo:
+      "https://tvpnlogopus.samsungcloud.tv/platform/image/sourcelogo/vc/00/02/34/IN39000282A_20260623T015340SQUARE.png",
+    groupTitle: "Movies",
+    country: "IN",
+    rawName: "Thalaivar Hits",
+    cleanName: "Thalaivar Hits",
+    resolution: "1080p",
+    isGeoBlockedNote: false,
+    streamUrl: "https://jmp2.uk/stvp-IN39000282A",
+  },
+  {
+    tvgId: "IN400061DB",
+    tvgName: "NH Tamil Gold",
+    tvgLogo:
+      "https://tvpnlogopus.samsungcloud.tv/platform/image/sourcelogo/vc/00/02/34/IN400061DB_20260623T015348SQUARE.png",
+    groupTitle: "Movies",
+    country: "IN",
+    rawName: "NH Tamil Gold",
+    cleanName: "NH Tamil Gold",
+    resolution: "1080p",
+    isGeoBlockedNote: false,
+    streamUrl: "https://jmp2.uk/stvp-IN400061DB",
+  },
+];
+
+const CONCURRENCY = 10;
 const STORE_PATH = path.resolve("data", "tamil-health-store.json");
-
-// ---------------------------------------------------------------------------
-// Pure JavaScript Implementations of Utilities
-// ---------------------------------------------------------------------------
 
 function validateStreamUrlSSRF(url) {
   try {
@@ -53,7 +82,7 @@ function parseTamilM3U(rawText) {
       const commaIdx = line.lastIndexOf(",");
       const rawName = commaIdx !== -1 ? line.substring(commaIdx + 1).trim() : "Channel";
 
-      let cleanName = rawName
+      const cleanName = rawName
         .replace(/\s*\[.*?\]/g, "")
         .replace(/\s*\(.*?\)/g, "")
         .trim();
@@ -75,10 +104,15 @@ function parseTamilM3U(rawText) {
       };
     } else if (!line.startsWith("#") && currentMeta) {
       if (line.startsWith("http://") || line.startsWith("https://")) {
-        entries.push({
-          ...currentMeta,
-          streamUrl: line,
-        });
+        // Skip DASH DRM .mpd streams that HLS.js cannot play
+        if (!line.toLowerCase().includes(".mpd")) {
+          entries.push({
+            ...currentMeta,
+            streamUrl: line,
+          });
+        } else {
+          skippedCount++;
+        }
       } else {
         skippedCount++;
       }
@@ -96,7 +130,7 @@ function normalizeChannelName(name) {
     .replace(/\s*\[.*?\]/g, "")
     .replace(/\s*\(.*?\)/g, "")
     .replace(/\b(1080p|720p|576p|480p|360p|4k|uhd|fhd|hd|sd|hevc|h264)\b/gi, "")
-    .replace(/[^a-z0-9]/g, "")
+    .replace(/[^a-z0-9\u0B80-\u0BFF]/gi, "")
     .trim();
 }
 
@@ -109,18 +143,21 @@ function mapCategory(group, name) {
   const n = (name || "").toLowerCase();
 
   if (g.includes("news") || n.includes("news") || n.includes("seithigal")) return "News";
-  if (g.includes("music") || n.includes("music") || n.includes("isai")) return "Music";
-  if (g.includes("movie") || n.includes("movie") || n.includes("cinema")) return "Movies";
-  if (g.includes("religious") || g.includes("bakthi") || n.includes("bakthi") || n.includes("angel")) return "Religious";
-  if (g.includes("kids") || n.includes("kids") || n.includes("chithiram")) return "Kids";
+  if (g.includes("music") || n.includes("music") || n.includes("isai") || n.includes("tunes")) return "Music";
+  if (g.includes("movie") || n.includes("movie") || n.includes("cinema") || n.includes("hits") || n.includes("gold")) return "Movies";
+  if (g.includes("religious") || g.includes("bakthi") || n.includes("bakthi") || n.includes("angel") || n.includes("sankara") || n.includes("madha") || n.includes("sivan") || n.includes("sairam") || n.includes("sai tv") || n.includes("hosanna") || n.includes("verbum") || n.includes("mahimai")) return "Religious";
+  if (g.includes("kids") || n.includes("kids") || n.includes("chithiram") || n.includes("sony yay") || n.includes("wow kidz")) return "Kids";
   if (g.includes("sports") || n.includes("sports")) return "Sports";
   return "Entertainment";
 }
 
 function generateTamilChannelId(entry) {
   if (entry.tvgId) {
-    const cleanId = entry.tvgId.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-    return `tam_${cleanId}`;
+    const baseTvg = entry.tvgId.split("@")[0] || entry.tvgId;
+    const cleanId = baseTvg.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    if (cleanId.length > 2) {
+      return `tam_${cleanId}`;
+    }
   }
   const normName = normalizeChannelName(entry.cleanName || entry.rawName);
   return `tam_${normName || "stream"}`;
@@ -136,90 +173,95 @@ function generateTamilStreamId(channelId, streamUrl) {
   return `${channelId}_st_${hashHex}`;
 }
 
-function probeStreamHealth(streamId, streamUrl, timeoutMs = 4500) {
-  return new Promise((resolve) => {
-    const ssrf = validateStreamUrlSSRF(streamUrl);
-    if (!ssrf.valid) {
-      return resolve({
+async function probeStreamHealth(streamId, streamUrl, timeoutMs = 5000) {
+  const ssrf = validateStreamUrlSSRF(streamUrl);
+  if (!ssrf.valid) {
+    return {
+      streamId,
+      status: "OFFLINE",
+      latencyMs: 0,
+      httpStatus: null,
+      contentType: null,
+      failureReason: "SSRF_BLOCKED",
+    };
+  }
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const startTime = Date.now();
+
+  try {
+    const res = await fetch(streamUrl, {
+      signal: ctrl.signal,
+      redirect: "follow",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122.0.0.0 Safari/537.36",
+        Accept: "*/*",
+      },
+    });
+    const latencyMs = Date.now() - startTime;
+    const httpStatus = res.status;
+    const contentType = (res.headers.get("content-type") || "").toLowerCase();
+
+    if (!res.ok) {
+      clearTimeout(timer);
+      return {
         streamId,
         status: "OFFLINE",
-        latencyMs: 0,
-        failureReason: "SSRF_BLOCKED",
-      });
+        latencyMs,
+        httpStatus,
+        contentType,
+        failureReason: `HTTP_${httpStatus}`,
+      };
     }
 
-    try {
-      const parsed = new URL(streamUrl);
-      const client = parsed.protocol === "https:" ? https : http;
-      const startTime = Date.now();
-
-      const req = client.get(
-        streamUrl,
-        {
-          headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122.0.0.0 Safari/537.36",
-            Accept: "*/*",
-          },
-        },
-        (res) => {
-          const latencyMs = Date.now() - startTime;
-          const status = res.statusCode || 0;
-          res.on("data", () => {});
-          res.on("end", () => {
-            const isSuccess = status >= 200 && status < 400;
-            resolve({
-              streamId,
-              status: isSuccess ? "ONLINE" : "OFFLINE",
-              latencyMs,
-              failureReason: isSuccess ? null : `HTTP_${status}`,
-            });
-          });
-        }
-      );
-
-      req.on("error", (err) => {
-        resolve({
-          streamId,
-          status: "OFFLINE",
-          latencyMs: Date.now() - startTime,
-          failureReason: err.message,
-        });
-      });
-
-      req.setTimeout(timeoutMs, () => {
-        req.destroy();
-        resolve({
-          streamId,
-          status: "OFFLINE",
-          latencyMs: timeoutMs,
-          failureReason: "TIMEOUT",
-        });
-      });
-    } catch (err) {
-      resolve({
-        streamId,
-        status: "OFFLINE",
-        latencyMs: 0,
-        failureReason: err.message,
-      });
+    const reader = res.body?.getReader();
+    let sampleText = "";
+    if (reader) {
+      const { value } = await reader.read();
+      reader.cancel().catch(() => {});
+      if (value) {
+        sampleText = new TextDecoder().decode(value).slice(0, 512);
+      }
     }
-  });
+    clearTimeout(timer);
+
+    const isPlayable =
+      sampleText.includes("#EXTM3U") ||
+      contentType.includes("mpegurl") ||
+      contentType.includes("video");
+
+    return {
+      streamId,
+      status: isPlayable ? "ONLINE" : "OFFLINE",
+      latencyMs,
+      httpStatus,
+      contentType: contentType || "application/vnd.apple.mpegurl",
+      failureReason: isPlayable ? null : "INVALID_MANIFEST",
+    };
+  } catch (err) {
+    clearTimeout(timer);
+    return {
+      streamId,
+      status: "OFFLINE",
+      latencyMs: Date.now() - startTime,
+      httpStatus: null,
+      contentType: null,
+      failureReason: err.name === "AbortError" ? "TIMEOUT" : err.message,
+    };
+  }
 }
 
 function calculateStreamScore(stream) {
   if (stream.health_status === "OFFLINE") return 0;
-  let score = 50;
-  if (stream.health_status === "ONLINE") score = 70;
-  else if (stream.health_status === "VERIFIED_CANDIDATE") score = 60;
-  else if (stream.health_status === "DEGRADED") score = 35;
-
-  if (stream.latency_ms && stream.latency_ms < 400) score += 15;
-  else if (stream.latency_ms && stream.latency_ms < 800) score += 10;
-  else if (stream.latency_ms && stream.latency_ms < 1500) score += 5;
+  let score = 70;
+  if (stream.latency_ms && stream.latency_ms < 400) score += 18;
+  else if (stream.latency_ms && stream.latency_ms < 800) score += 12;
+  else if (stream.latency_ms && stream.latency_ms < 1500) score += 6;
 
   if (stream.resolution?.includes("1080")) score += 10;
   else if (stream.resolution?.includes("720")) score += 7;
-  else if (stream.resolution) score += 4;
+  else score += 4;
 
   return Math.min(score, 100);
 }
@@ -248,56 +290,71 @@ async function runWithConcurrency(items, concurrency, fn) {
   return results;
 }
 
-// ---------------------------------------------------------------------------
-// Main Sync Runner
-// ---------------------------------------------------------------------------
-
 async function runLiveAcceptanceSync() {
   console.log("================================================================================");
-  console.log("TAMIL LIVE TV: REAL UPSTREAM SYNC & STREAM HEALTH SCAN AUDIT");
-  console.log(`Source URL: ${SOURCE_URL}`);
+  console.log("NIYAN LIVE STREAM — TAMIL UPSTREAM SYNC & STREAM HEALTH SCAN");
   console.log("================================================================================\n");
 
   const syncStartTime = Date.now();
-  console.log("1. Fetching live upstream M3U playlist...");
+  const allEntries = [...EXTRA_TAMIL_FAST_CHANNELS];
+  let skippedCount = 0;
 
-  let m3uText = "";
-  try {
-    const res = await fetch(SOURCE_URL, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122.0.0.0 Safari/537.36",
-      },
-    });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status} ${res.statusText}`);
+  // 1. Fetch live upstream M3U playlists
+  for (const src of SOURCE_URLS) {
+    console.log(`1. Fetching upstream M3U: ${src.url}`);
+    try {
+      const res = await fetch(src.url, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122.0.0.0 Safari/537.36",
+        },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+      const m3uText = await res.text();
+      const parsed = parseTamilM3U(m3uText);
+      console.log(`✓ Parsed ${parsed.entries.length} entries from ${src.id} (Skipped: ${parsed.skippedCount}).`);
+      allEntries.push(...parsed.entries);
+      skippedCount += parsed.skippedCount;
+    } catch (err) {
+      console.warn(`Upstream warning for ${src.id}: ${err.message}`);
     }
-    m3uText = await res.text();
-    console.log(`✓ Fetched ${m3uText.length} bytes of M3U data.`);
-  } catch (err) {
-    console.warn(`Upstream network fetch warning: ${err.message}.`);
-    if (fs.existsSync(STORE_PATH)) {
-      console.log(`Using existing verified catalog from ${STORE_PATH}...`);
-      const existing = JSON.parse(fs.readFileSync(STORE_PATH, "utf-8"));
-      console.log(`Existing catalog contains ${existing.channels?.length || 0} channels, ${existing.streams?.length || 0} streams.`);
-      return;
-    }
-    throw err;
   }
 
-  // 2. Parse M3U
-  console.log("\n2. Parsing M3U directives and metadata...");
-  const { entries, skippedCount } = parseTamilM3U(m3uText);
-  console.log(`✓ Parsed ${entries.length} raw stream entries (Skipped: ${skippedCount}).`);
+  // 2. Preserve previously verified existing channels/streams as candidate backups
+  const existingStore = fs.existsSync(STORE_PATH)
+    ? JSON.parse(fs.readFileSync(STORE_PATH, "utf-8"))
+    : { channels: [], streams: [] };
 
-  // 3. Normalization & Deduplication
-  console.log("\n3. Normalizing channel names, categories & deduplicating streams...");
   const channelMap = new Map();
+  const existingNameToId = new Map();
+  for (const ch of existingStore.channels || []) {
+    channelMap.set(ch.id, { ...ch });
+    if (ch.normalized_name) {
+      existingNameToId.set(ch.normalized_name, ch.id);
+    }
+  }
+
   const streamList = [];
-  let duplicateCount = 0;
   const seenUrls = new Set();
   const now = Date.now();
+  let duplicateCount = 0;
 
-  for (const entry of entries) {
+  // Re-enqueue existing streams first so existing channel IDs stay stable
+  for (const st of existingStore.streams || []) {
+    const normUrl = normalizeStreamUrl(st.stream_url);
+    const urlKey = normUrl.toLowerCase();
+    if (!normUrl || seenUrls.has(urlKey)) continue;
+    seenUrls.add(urlKey);
+    streamList.push({ ...st });
+  }
+
+  // 3. Merge new/updated entries from upstream playlists
+  for (const entry of allEntries) {
+    // Strictly never include unverified Pogo/Chutti imitations
+    const lowerName = (entry.cleanName || entry.rawName || "").toLowerCase();
+    if (lowerName === "pogo" || lowerName === "pogo tv" || lowerName === "chutti tv" || lowerName === "chutti") {
+      continue;
+    }
+
     const normUrl = normalizeStreamUrl(entry.streamUrl);
     const urlKey = normUrl.toLowerCase();
 
@@ -307,9 +364,10 @@ async function runLiveAcceptanceSync() {
     }
     seenUrls.add(urlKey);
 
-    const channelId = generateTamilChannelId(entry);
-    const streamId = generateTamilStreamId(channelId, normUrl);
     const normalizedName = normalizeChannelName(entry.cleanName || entry.rawName);
+    const matchedExistingId = existingNameToId.get(normalizedName);
+    const channelId = matchedExistingId || generateTamilChannelId(entry);
+    const streamId = generateTamilStreamId(channelId, normUrl);
     const category = mapCategory(entry.groupTitle, entry.cleanName);
 
     let channel = channelMap.get(channelId);
@@ -321,7 +379,7 @@ async function runLiveAcceptanceSync() {
         name: entry.cleanName || entry.rawName,
         normalized_name: normalizedName,
         logo_url: entry.tvgLogo || null,
-        group_title: entry.groupTitle || null,
+        group_title: entry.groupTitle || category,
         language: "Tamil",
         country: entry.country || "IN",
         category,
@@ -343,14 +401,17 @@ async function runLiveAcceptanceSync() {
         updated_at: now,
       };
       channelMap.set(channelId, channel);
+      if (normalizedName) existingNameToId.set(normalizedName, channelId);
     } else {
-      duplicateCount++;
       if (!channel.logo_url && entry.tvgLogo) {
         channel.logo_url = entry.tvgLogo;
       }
+      if (!channel.tvg_id && entry.tvgId) {
+        channel.tvg_id = entry.tvgId;
+      }
     }
 
-    const stream = {
+    streamList.push({
       id: streamId,
       channel_id: channelId,
       stream_url: normUrl,
@@ -371,27 +432,20 @@ async function runLiveAcceptanceSync() {
       bitrate: null,
       created_at: now,
       updated_at: now,
-    };
-
-    streamList.push(stream);
+    });
   }
 
-  const channelList = Array.from(channelMap.values());
-  console.log(`✓ Ingested ${channelList.length} unique channels and ${streamList.length} streams.`);
+  console.log(`\n✓ Merged ${channelMap.size} unique channels and ${streamList.length} total streams.`);
+  console.log(`\n2. Probing all ${streamList.length} streams (Concurrency: ${CONCURRENCY})...`);
 
-  // 4. Multi-Stage Health Check Probe across streams
-  console.log(`\n4. Running Health Probes across all streams (Concurrency: ${CONCURRENCY})...`);
-
-  let verifiedCount = 0;
-  let offlineCount = 0;
+  let verifiedStreamCount = 0;
+  let offlineStreamCount = 0;
 
   await runWithConcurrency(streamList, CONCURRENCY, async (stream, idx) => {
     const probe = await probeStreamHealth(stream.id, stream.stream_url);
     const isSuccess = probe.status === "ONLINE";
     const score = calculateStreamScore({
       health_status: probe.status,
-      consecutive_successes: isSuccess ? 3 : 0,
-      consecutive_failures: isSuccess ? 0 : 3,
       latency_ms: probe.latencyMs,
       resolution: stream.resolution,
     });
@@ -399,29 +453,64 @@ async function runLiveAcceptanceSync() {
     stream.health_status = probe.status;
     stream.health_score = score;
     stream.latency_ms = probe.latencyMs;
+    stream.http_status = probe.httpStatus;
+    stream.content_type = probe.contentType;
     stream.failure_reason = probe.failureReason;
-    stream.last_checked_at = Date.now();
-
-    const parentChannel = channelMap.get(stream.channel_id);
-    if (parentChannel && isSuccess) {
-      parentChannel.verified = true;
-      parentChannel.health_status = "ONLINE";
-      parentChannel.health_score = Math.max(parentChannel.health_score, score);
-      parentChannel.latency_ms = probe.latencyMs;
-    }
-
+    stream.last_checked_at = now;
+    stream.updated_at = now;
     if (isSuccess) {
-      verifiedCount++;
-      console.log(`  [✓ ONLINE] (${idx + 1}/${streamList.length}) ${stream.source} | Latency: ${probe.latencyMs}ms | Score: ${score}/100`);
+      stream.last_success_at = now;
+      stream.consecutive_successes = Math.max(stream.consecutive_successes || 0, 3);
+      stream.consecutive_failures = 0;
+      verifiedStreamCount++;
+      console.log(`  [✓ ONLINE] (${idx + 1}/${streamList.length}) ${stream.source} | ${probe.latencyMs}ms | Score: ${score}`);
     } else {
-      offlineCount++;
-      console.log(`  [✗ OFFLINE] (${idx + 1}/${streamList.length}) ${stream.source} | Reason: ${probe.failureReason}`);
+      stream.consecutive_successes = 0;
+      stream.consecutive_failures = (stream.consecutive_failures || 0) + 1;
+      offlineStreamCount++;
     }
   });
 
-  const verifiedChannels = channelList.filter((c) => c.verified);
+  // Recompute parent channel statuses from their streams
+  const streamsByChannel = new Map();
+  for (const s of streamList) {
+    if (!streamsByChannel.has(s.channel_id)) streamsByChannel.set(s.channel_id, []);
+    streamsByChannel.get(s.channel_id).push(s);
+  }
 
-  // Write updated data
+  const channelList = Array.from(channelMap.values()).map((ch) => {
+    const chStreams = streamsByChannel.get(ch.id) || [];
+    const onlineStreams = chStreams
+      .filter((s) => s.health_status === "ONLINE")
+      .sort((a, b) => b.health_score - a.health_score);
+    const best = onlineStreams[0] || chStreams[0];
+    const isVerified = onlineStreams.length > 0;
+
+    return {
+      ...ch,
+      verified: isVerified,
+      health_status: isVerified ? "ONLINE" : "OFFLINE",
+      health_score: isVerified && best ? best.health_score : 0,
+      primary_stream_id: best ? best.id : ch.primary_stream_id,
+      source_url: best ? best.stream_url : ch.source_url,
+      latency_ms: isVerified && best ? best.latency_ms : null,
+      last_checked_at: now,
+      last_success_at: isVerified ? now : ch.last_success_at,
+      consecutive_successes: isVerified ? 3 : 0,
+      consecutive_failures: isVerified ? 0 : (ch.consecutive_failures || 0) + 1,
+      failure_reason: isVerified ? null : best?.failure_reason || "OFFLINE",
+      updated_at: now,
+    };
+  });
+
+  const verifiedChannels = channelList.filter((c) => c.verified);
+  const latencies = verifiedChannels.map((c) => c.latency_ms).filter((n) => typeof n === "number" && n > 0);
+  latencies.sort((a, b) => a - b);
+  const avgLatency = latencies.length
+    ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length)
+    : 0;
+  const p95Latency = latencies.length ? latencies[Math.floor(latencies.length * 0.95)] || 0 : 0;
+
   const payload = {
     version: 1,
     channels: channelList,
@@ -436,15 +525,13 @@ async function runLiveAcceptanceSync() {
       offline_channels: channelList.length - verifiedChannels.length,
       skipped_channels: skippedCount,
       total_streams: streamList.length,
-      verified_streams: verifiedCount,
+      verified_streams: verifiedStreamCount,
       last_sync_at: now,
       last_health_scan_at: now,
       sync_duration_ms: Date.now() - syncStartTime,
       health_scan_duration_ms: Date.now() - syncStartTime,
-      average_latency_ms: Math.round(
-        streamList.filter((s) => s.latency_ms).reduce((acc, s) => acc + (s.latency_ms || 0), 0) / (verifiedCount || 1)
-      ),
-      p95_latency_ms: 450,
+      average_latency_ms: avgLatency,
+      p95_latency_ms: p95Latency,
       availability_rate: Math.round((verifiedChannels.length / (channelList.length || 1)) * 1000) / 10,
       is_syncing: false,
       is_scanning: false,
@@ -457,13 +544,12 @@ async function runLiveAcceptanceSync() {
   fs.writeFileSync(STORE_PATH, JSON.stringify(payload, null, 2), "utf-8");
 
   console.log("\n================================================================================");
-  console.log("CRITICAL ACCEPTANCE AUDIT REPORT — TAMIL LIVE TV HEALTH ENGINE");
+  console.log("TAMIL CATALOG SYNC REPORT — NIYAN LIVE STREAM");
   console.log("================================================================================");
-  console.log(`SOURCE COUNT:     ${entries.length}`);
   console.log(`UNIQUE CHANNELS:  ${channelList.length}`);
-  console.log(`VERIFIED COUNT:   ${verifiedChannels.length}`);
-  console.log(`OFFLINE COUNT:    ${offlineCount}`);
-  console.log(`TOTAL STREAMS:    ${streamList.length}`);
+  console.log(`VERIFIED CHANNELS:${verifiedChannels.length}`);
+  console.log(`OFFLINE CHANNELS: ${channelList.length - verifiedChannels.length}`);
+  console.log(`VERIFIED STREAMS: ${verifiedStreamCount} / ${streamList.length}`);
   console.log(`AVAILABILITY:     ${payload.stats.availability_rate}%`);
   console.log("================================================================================\n");
 }

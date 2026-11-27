@@ -60,9 +60,13 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const LOCAL_FAVORITES_KEY = "premium-live-tv:favorites:v2";
-const LOCAL_HISTORY_KEY = "premium-live-tv:history:v2";
-const LOCAL_USER_KEY = "premium-live-tv:user-profile:v2";
+const LOCAL_FAVORITES_KEY = "niyan-live-stream:favorites:v2";
+const LOCAL_HISTORY_KEY = "niyan-live-stream:history:v2";
+const LOCAL_USER_KEY = "niyan-live-stream:user-profile:v2";
+
+const LEGACY_FAVORITES_KEY = "premium-live-tv:favorites:v2";
+const LEGACY_HISTORY_KEY = "premium-live-tv:history:v2";
+const LEGACY_USER_KEY = "premium-live-tv:user-profile:v2";
 
 const DEFAULT_USER: AuthUser = {
   id: "usr_admin",
@@ -74,7 +78,9 @@ const DEFAULT_USER: AuthUser = {
 function readLocalFavorites(): string[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(LOCAL_FAVORITES_KEY);
+    const raw =
+      localStorage.getItem(LOCAL_FAVORITES_KEY) ??
+      localStorage.getItem(LEGACY_FAVORITES_KEY);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -93,7 +99,9 @@ function writeLocalFavorites(favs: string[]) {
 function readLocalHistory(): HistoryItem[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(LOCAL_HISTORY_KEY);
+    const raw =
+      localStorage.getItem(LOCAL_HISTORY_KEY) ??
+      localStorage.getItem(LEGACY_HISTORY_KEY);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -112,7 +120,9 @@ function writeLocalHistory(items: HistoryItem[]) {
 function readLocalUser(): AuthUser {
   if (typeof window === "undefined") return DEFAULT_USER;
   try {
-    const raw = localStorage.getItem(LOCAL_USER_KEY);
+    const raw =
+      localStorage.getItem(LOCAL_USER_KEY) ??
+      localStorage.getItem(LEGACY_USER_KEY);
     return raw ? JSON.parse(raw) : DEFAULT_USER;
   } catch {
     return DEFAULT_USER;
@@ -150,7 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const updated: AuthUser = {
         id: user?.id || "usr_local",
         name: name.trim() || "User",
-        email: email?.trim() || user?.email || "user@premiumtv.live",
+        email: email?.trim() || user?.email || "user@niyanlivestream.live",
         role: "admin",
       };
       setUser(updated);

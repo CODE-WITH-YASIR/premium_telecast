@@ -1,7 +1,7 @@
 {
-  "name": "Premium Live TV",
-  "short_name": "Live TV",
-  "description": "Watch live IPTV channels from around the world.",
+  "name": "Niyan Live Stream",
+  "short_name": "Niyan Live",
+  "description": "Watch live IPTV channels from around the world on Niyan Live Stream.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#050505",

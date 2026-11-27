@@ -8,28 +8,30 @@ import { AuthProvider } from "@/context/AuthContext";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://premium-telecast.vercel.app";
+
 export const metadata: Metadata = {
-  metadataBase: new URL("https://premium-telecast.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Premium Live TV — The Next-Gen Streaming Experience",
-    template: "%s · Premium Live TV",
+    default: "Niyan Live Stream — The Next-Gen Streaming Experience",
+    template: "%s · Niyan Live Stream",
   },
   description: "Experience liquid-glass live IPTV television streaming with personal profiles, curated channels, and instantaneous playback.",
   openGraph: {
-    title: "Premium Live TV — The Next-Gen Streaming Experience",
+    title: "Niyan Live Stream — The Next-Gen Streaming Experience",
     description: "Experience liquid-glass live IPTV television streaming with personal profiles, curated channels, and instantaneous playback.",
-    url: "https://premium-telecast.vercel.app",
-    siteName: "Premium Live TV",
+    url: SITE_URL,
+    siteName: "Niyan Live Stream",
     locale: "en_US",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Premium Live TV — The Next-Gen Streaming Experience",
+    title: "Niyan Live Stream — The Next-Gen Streaming Experience",
     description: "Experience liquid-glass live IPTV television streaming with personal profiles, curated channels, and instantaneous playback.",
   },
   alternates: {
-    canonical: "https://premium-telecast.vercel.app",
+    canonical: SITE_URL,
   },
 };
 

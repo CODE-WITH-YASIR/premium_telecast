@@ -33,11 +33,6 @@ function parseSourcesFromEnv(raw: string | undefined): PlaylistSource[] {
 
 const DEFAULT_SOURCES: PlaylistSource[] = [
   {
-    id: "iptv-org-index",
-    label: "IPTV-Org — All Channels",
-    url: "https://iptv-org.github.io/iptv/index.m3u",
-  },
-  {
     id: "iptv-org-tamil",
     label: "IPTV-Org — Tamil Language",
     url: "https://iptv-org.github.io/iptv/languages/tam.m3u",
@@ -46,6 +41,26 @@ const DEFAULT_SOURCES: PlaylistSource[] = [
     id: "iptv-org-kids",
     label: "IPTV-Org — Kids Channels",
     url: "https://iptv-org.github.io/iptv/categories/kids.m3u",
+  },
+  {
+    id: "iptv-org-india",
+    label: "IPTV-Org — India Channels",
+    url: "https://iptv-org.github.io/iptv/countries/in.m3u",
+  },
+  {
+    id: "iptv-org-index",
+    label: "IPTV-Org — All Channels",
+    url: "https://iptv-org.github.io/iptv/index.m3u",
+  },
+  {
+    id: "free-tv-iptv",
+    label: "Free-TV — Global FTA Channels",
+    url: "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8",
+  },
+  {
+    id: "samsung-tv-plus-in",
+    label: "Samsung TV Plus — India FAST",
+    url: "https://raw.githubusercontent.com/amazeyourself/m3u/main/samsungtvplus/in.m3u",
   },
 ];
 

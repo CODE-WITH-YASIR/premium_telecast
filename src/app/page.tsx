@@ -159,7 +159,9 @@ export default function HomePage() {
             <div className="flex items-center gap-2">
               <Sparkles className="h-3.5 w-3.5 text-orange-400" />
               <span className="text-white/60">Tamil Live TV:</span>
-              <span className="font-bold text-orange-400">88 Verified Streams</span>
+              <span className="font-bold text-orange-400">
+                {tamilChannels.length > 0 ? `${tamilChannels.length} Verified Streams` : "Verified Streams"}
+              </span>
             </div>
             <div className="hidden md:flex items-center gap-2">
               <Zap className="h-3.5 w-3.5 text-cyan-400" />

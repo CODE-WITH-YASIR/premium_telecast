@@ -62,6 +62,12 @@ export default function ChannelDetailPage({ params }: { params: Promise<{ id: st
     }
   }, [channel]);
 
+  const isPogoOrChuttiHidden = useMemo(() => {
+    if (!channel) return false;
+    const res = validatePogoOrChutti(channel);
+    return res.isTargetChannel && !res.isVisible;
+  }, [channel]);
+
   if (loading) {
     return (
       <div className="page-container max-w-6xl pt-8">
@@ -71,12 +77,6 @@ export default function ChannelDetailPage({ params }: { params: Promise<{ id: st
       </div>
     );
   }
-
-  const isPogoOrChuttiHidden = useMemo(() => {
-    if (!channel) return false;
-    const res = validatePogoOrChutti(channel);
-    return res.isTargetChannel && !res.isVisible;
-  }, [channel]);
 
   if (notFound || !channel || isPogoOrChuttiHidden) {
     return (

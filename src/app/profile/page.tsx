@@ -21,7 +21,7 @@ import { useAuth } from "@/context/AuthContext";
 export default function ProfilePage() {
   const { user, isAdmin, logout, updateProfile, favorites, history } = useAuth();
   const [displayName, setDisplayName] = useState(user?.name || "Administrator");
-  const [email, setEmail] = useState(user?.email || "admin@premiumtv.live");
+  const [email, setEmail] = useState(user?.email || "admin@niyanlivestream.live");
   const [saving, setSaving] = useState(false);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -158,7 +158,7 @@ export default function ProfilePage() {
               <div>
                 <p className="text-white/40 font-medium">Streaming Platform Catalog</p>
                 <p className="text-white/80 font-semibold mt-0.5">
-                  88 Verified Tamil Channels · 11,000+ Worldwide Feeds
+                  Verified Tamil Channels · 11,500+ Worldwide Feeds
                 </p>
               </div>
             </div>
@@ -212,7 +212,7 @@ export default function ProfilePage() {
         >
           <div className="flex items-center justify-between">
             <Radio className="h-6 w-6 text-orange-400" />
-            <span className="text-2xl font-black text-orange-400">88</span>
+            <span className="text-2xl font-black text-orange-400">LIVE</span>
           </div>
           <p className="mt-3 text-sm font-bold text-white group-hover:text-primary transition">
             Tamil Live TV
