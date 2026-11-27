@@ -19,23 +19,23 @@ export function SectionHeading({
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="flex items-center gap-2.5">
-          <span className="h-4.5 w-1.5 rounded-full bg-gradient-to-b from-primary to-orange-500 shadow-sm shadow-primary/50" />
-          <h2 className="text-xl font-black tracking-tight text-white sm:text-2xl">{title}</h2>
+          <span className="h-5 w-1.5 rounded-full bg-gradient-to-b from-cyan-400 via-sky-400 to-indigo-500 shadow-sm shadow-cyan-400/50" />
+          <h2 className="text-xl font-black tracking-tight text-slate-50 sm:text-2xl">{title}</h2>
           {badge && (
-            <span className="rounded-full bg-primary/15 border border-primary/30 px-2.5 py-0.5 text-[10px] font-extrabold text-primary">
+            <span className="rounded-full bg-amber-400/15 border border-amber-400/35 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300">
               {badge}
             </span>
           )}
         </div>
-        {subtitle && <p className="text-xs text-white/50 mt-1 pl-4">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-slate-400 mt-1 pl-4">{subtitle}</p>}
       </div>
       {href && (
         <Link
           href={href}
-          className="group flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-4 py-1.5 text-xs font-semibold text-white/75 transition hover:border-primary/50 hover:bg-primary/10 hover:text-white"
+          className="group flex items-center gap-1.5 rounded-full border border-slate-400/20 bg-slate-900/60 px-4 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-cyan-400/50 hover:bg-cyan-400/12 hover:text-white"
         >
           <span>Explore All</span>
-          <ChevronRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 text-primary" />
+          <ChevronRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 text-cyan-400" />
         </Link>
       )}
     </div>
@@ -63,10 +63,10 @@ export function FacetPills({ facets, basePath }: { facets: FacetCount[]; basePat
         <Link
           key={facet.key}
           href={`${basePath}/${facet.key}`}
-          className="group flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-medium text-white/80 backdrop-blur-md transition hover:border-primary/50 hover:bg-primary/10 hover:text-white hover:scale-105 active:scale-95"
+          className="group flex items-center gap-2 rounded-full border border-slate-400/15 bg-slate-900/60 px-4 py-2 text-xs font-medium text-slate-200 backdrop-blur-md transition hover:border-cyan-400/50 hover:bg-cyan-400/12 hover:text-white hover:scale-105 active:scale-95"
         >
           <span>{facet.label}</span>
-          <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-mono text-white/60 group-hover:bg-primary/20 group-hover:text-primary font-semibold">
+          <span className="rounded-full bg-slate-800/90 px-2 py-0.5 text-[10px] font-mono text-slate-300 group-hover:bg-cyan-400/20 group-hover:text-cyan-300 font-semibold">
             {facet.count}
           </span>
         </Link>

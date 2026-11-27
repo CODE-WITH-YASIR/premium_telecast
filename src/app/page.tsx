@@ -12,7 +12,7 @@ import { SectionHeading, ChannelRail, FacetPills } from "@/components/home/Secti
 import { TamilChannelCard } from "@/components/tamil/TamilChannelCard";
 import { ChannelGridSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/States";
-import { Tv, Radio, Sparkles, ShieldCheck, Zap, Globe, Film, Music, Flame } from "lucide-react";
+import { Tv, Radio, Sparkles, Zap, Globe, Baby, Search } from "lucide-react";
 import Link from "next/link";
 
 export default function HomePage() {
@@ -143,29 +143,29 @@ export default function HomePage() {
       <Hero channel={featured} />
 
       {/* Broadcast Telemetry Strip */}
-      <section className="border-b border-white/[0.06] bg-[#07090f]/60 backdrop-blur-md">
+      <section className="border-b border-slate-400/15 bg-[#0a101d]/75 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6 text-xs">
-          <div className="flex flex-wrap items-center gap-6 sm:gap-8">
+          <div className="flex flex-wrap items-center gap-5 sm:gap-8">
             <div className="flex items-center gap-2">
-              <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-white/60">Platform Status:</span>
-              <span className="font-bold text-white">100% Operational</span>
+              <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+              <span className="text-slate-400">Platform Status:</span>
+              <span className="font-bold text-emerald-300">100% Operational</span>
             </div>
             <div className="flex items-center gap-2">
-              <Radio className="h-3.5 w-3.5 text-primary" />
-              <span className="text-white/60">Active Index:</span>
-              <span className="font-bold text-white">{channels.length.toLocaleString()} Feeds</span>
+              <Radio className="h-3.5 w-3.5 text-cyan-400" />
+              <span className="text-slate-400">Active Index:</span>
+              <span className="font-bold text-slate-100">{channels.length.toLocaleString()} Feeds</span>
             </div>
             <div className="flex items-center gap-2">
-              <Sparkles className="h-3.5 w-3.5 text-orange-400" />
-              <span className="text-white/60">Tamil Live TV:</span>
-              <span className="font-bold text-orange-400">
+              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+              <span className="text-slate-400">Tamil Live TV:</span>
+              <span className="font-bold text-amber-300">
                 {tamilChannels.length > 0 ? `${tamilChannels.length} Verified Streams` : "Verified Streams"}
               </span>
             </div>
             <div className="hidden md:flex items-center gap-2">
-              <Zap className="h-3.5 w-3.5 text-cyan-400" />
-              <span className="text-white/60">Engine:</span>
+              <Zap className="h-3.5 w-3.5 text-indigo-400" />
+              <span className="text-slate-400">Engine:</span>
               <span className="font-bold text-cyan-300">Adaptive HLS.js Hardware Mode</span>
             </div>
           </div>
@@ -173,7 +173,7 @@ export default function HomePage() {
           <div className="flex items-center gap-2">
             <Link
               href="/tamil"
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 border border-primary/30 px-3 py-1 text-[11px] font-bold text-primary hover:bg-primary hover:text-black transition"
+              className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400/12 border border-cyan-400/35 px-3.5 py-1 text-[11px] font-bold text-cyan-300 hover:bg-cyan-400 hover:text-slate-950 transition"
             >
               <Sparkles className="h-3 w-3" />
               <span>Explore Verified Tamil Streams</span>
@@ -183,6 +183,89 @@ export default function HomePage() {
       </section>
 
       <div className="page-container flex flex-col gap-12 pt-8">
+
+        {/* Quick Hub Spotlight Grid */}
+        <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <Link
+            href="/tamil"
+            className="group relative overflow-hidden rounded-2xl border border-amber-400/20 bg-gradient-to-br from-amber-500/12 via-[#11192c]/85 to-[#090e1a]/95 p-4 sm:p-5 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-amber-400/50 hover:shadow-[0_14px_32px_-10px_rgba(255,183,3,0.25)]"
+          >
+            <div className="flex items-center justify-between">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300">
+                <Sparkles className="h-5 w-5" />
+              </span>
+              <span className="rounded-full bg-emerald-500/15 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                {tamilChannels.length || "113"} LIVE
+              </span>
+            </div>
+            <h3 className="mt-3 text-sm sm:text-base font-extrabold text-slate-50 group-hover:text-amber-300 transition">
+              Tamil Live TV
+            </h3>
+            <p className="mt-0.5 text-[11px] sm:text-xs text-slate-400">
+              Verified Tamil news, movies &amp; music
+            </p>
+          </Link>
+
+          <Link
+            href="/kids"
+            className="group relative overflow-hidden rounded-2xl border border-indigo-400/20 bg-gradient-to-br from-indigo-500/15 via-[#11192c]/85 to-[#090e1a]/95 p-4 sm:p-5 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-indigo-400/50 hover:shadow-[0_14px_32px_-10px_rgba(129,140,248,0.28)]"
+          >
+            <div className="flex items-center justify-between">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-400/15 border border-indigo-400/30 text-indigo-300">
+                <Baby className="h-5 w-5" />
+              </span>
+              <span className="rounded-full bg-indigo-400/15 border border-indigo-400/30 px-2 py-0.5 text-[10px] font-bold text-indigo-200">
+                KIDS HUB
+              </span>
+            </div>
+            <h3 className="mt-3 text-sm sm:text-base font-extrabold text-slate-50 group-hover:text-indigo-300 transition">
+              Kids &amp; Cartoons
+            </h3>
+            <p className="mt-0.5 text-[11px] sm:text-xs text-slate-400">
+              Sony YAY, Chithiram, WOW Kidz &amp; more
+            </p>
+          </Link>
+
+          <Link
+            href="/live"
+            className="group relative overflow-hidden rounded-2xl border border-cyan-400/20 bg-gradient-to-br from-cyan-500/12 via-[#11192c]/85 to-[#090e1a]/95 p-4 sm:p-5 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-cyan-400/50 hover:shadow-[0_14px_32px_-10px_rgba(34,211,238,0.28)]"
+          >
+            <div className="flex items-center justify-between">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/15 border border-cyan-400/30 text-cyan-300">
+                <Globe className="h-5 w-5" />
+              </span>
+              <span className="rounded-full bg-cyan-400/15 border border-cyan-400/30 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
+                GLOBAL
+              </span>
+            </div>
+            <h3 className="mt-3 text-sm sm:text-base font-extrabold text-slate-50 group-hover:text-cyan-300 transition">
+              World Live TV
+            </h3>
+            <p className="mt-0.5 text-[11px] sm:text-xs text-slate-400">
+              {channels.length.toLocaleString()} live international channels
+            </p>
+          </Link>
+
+          <Link
+            href="/search"
+            className="group relative overflow-hidden rounded-2xl border border-[#ff5e3a]/20 bg-gradient-to-br from-[#ff5e3a]/12 via-[#11192c]/85 to-[#090e1a]/95 p-4 sm:p-5 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-[#ff5e3a]/50 hover:shadow-[0_14px_32px_-10px_rgba(255,94,58,0.25)]"
+          >
+            <div className="flex items-center justify-between">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ff5e3a]/15 border border-[#ff5e3a]/30 text-[#ff8a6b]">
+                <Search className="h-5 w-5" />
+              </span>
+              <span className="rounded-full bg-slate-800/90 border border-slate-400/20 px-2 py-0.5 text-[10px] font-mono font-bold text-slate-300">
+                ⌘K
+              </span>
+            </div>
+            <h3 className="mt-3 text-sm sm:text-base font-extrabold text-slate-50 group-hover:text-[#ff8a6b] transition">
+              Instant Discovery
+            </h3>
+            <p className="mt-0.5 text-[11px] sm:text-xs text-slate-400">
+              Search by language, country or genre
+            </p>
+          </Link>
+        </section>
 
         {/* Recently Watched / Continue Watching */}
         {recentChannels.length > 0 && (
@@ -314,7 +397,7 @@ export default function HomePage() {
 
         {/* Browse by Category */}
         {categories.length > 0 && (
-          <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8 backdrop-blur-xl">
+          <section className="rounded-3xl border border-slate-400/15 bg-gradient-to-br from-[#11192c]/70 to-[#090e1a]/90 p-6 sm:p-8 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
             <SectionHeading title="Explore by Broadcast Category" subtitle="Browse streams sorted by genre" />
             <FacetPills facets={categories} basePath="/category" />
           </section>
@@ -322,7 +405,7 @@ export default function HomePage() {
 
         {/* Browse by Country */}
         {countries.length > 0 && (
-          <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8 backdrop-blur-xl">
+          <section className="rounded-3xl border border-slate-400/15 bg-gradient-to-br from-[#11192c]/70 to-[#090e1a]/90 p-6 sm:p-8 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
             <SectionHeading title="Explore by Country & Region" subtitle="Channels organized by territory of origin" />
             <FacetPills facets={countries} basePath="/country" />
           </section>
@@ -330,7 +413,7 @@ export default function HomePage() {
 
         {/* Browse by Language */}
         {languages.length > 0 && (
-          <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8 backdrop-blur-xl">
+          <section className="rounded-3xl border border-slate-400/15 bg-gradient-to-br from-[#11192c]/70 to-[#090e1a]/90 p-6 sm:p-8 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
             <SectionHeading title="Explore by Spoken Language" subtitle="International stations across 80+ languages" />
             <FacetPills facets={languages} basePath="/language" />
           </section>

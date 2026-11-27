@@ -5,24 +5,30 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "#050505",
+        background: "#070A12",
         surface: {
-          DEFAULT: "#0d0d0d",
-          secondary: "#111111",
-          tertiary: "#161616",
+          DEFAULT: "#0D1322",
+          secondary: "#121A2E",
+          tertiary: "#18223A",
         },
         primary: {
-          DEFAULT: "#ff6b35",
-          hover: "#ff7f4d",
+          DEFAULT: "#22D3EE",
+          hover: "#38BDF8",
         },
         secondary: {
-          DEFAULT: "#ffb74d",
+          DEFAULT: "#818CF8",
+        },
+        accent: {
+          coral: "#FF5E3A",
+          amber: "#FFB703",
+          crimson: "#FF3B5C",
+          violet: "#A78BFA",
         },
         border: {
-          DEFAULT: "rgba(255,255,255,0.08)",
-          hover: "rgba(255,255,255,0.16)",
+          DEFAULT: "rgba(148,163,184,0.14)",
+          hover: "rgba(34,211,238,0.38)",
         },
-        muted: "#a3a3a3",
+        muted: "#94A3B8",
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],

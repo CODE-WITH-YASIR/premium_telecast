@@ -177,9 +177,9 @@ export default function TamilKidsPage() {
   return (
     <div className="page-container pt-4 sm:pt-8">
       {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-white/10 bg-gradient-to-tr from-[#0b100a] via-[#09100b] to-[#14120a] p-4 sm:p-8 lg:p-10 shadow-2xl">
-        <div className="absolute -right-16 -top-16 h-72 w-72 rounded-full bg-primary/10 blur-3xl pointer-events-none" />
-        <div className="absolute -left-16 -bottom-16 h-72 w-72 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-400/15 bg-gradient-to-tr from-[#0d1426] via-[#10182b] to-[#0b1322] p-4 sm:p-8 lg:p-10 shadow-2xl">
+        <div className="absolute -right-16 -top-16 h-72 w-72 rounded-full bg-cyan-400/14 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-2xl">

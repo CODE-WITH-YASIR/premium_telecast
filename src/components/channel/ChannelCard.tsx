@@ -1,5 +1,6 @@
 import { memo } from "react";
 import Link from "next/link";
+import { Play } from "lucide-react";
 import { ChannelLogo } from "./ChannelLogo";
 import { LiveBadge } from "./LiveBadge";
 import { FavoriteButton } from "./FavoriteButton";
@@ -16,11 +17,11 @@ function ChannelCardInner({ channel, onSelect, active }: ChannelCardProps) {
 
   const cardContent = (
     <>
-      <div className="relative aspect-video w-full overflow-hidden bg-gradient-to-b from-white/[0.04] to-black/60 p-4 flex items-center justify-center">
+      <div className="relative aspect-video w-full overflow-hidden bg-[radial-gradient(circle_at_center,rgba(34,211,238,0.09),rgba(7,10,18,0.88))] p-4 flex items-center justify-center border-b border-slate-400/10">
         <ChannelLogo
           src={channel.logo}
           alt={`${channel.name} logo`}
-          className="h-full w-full object-contain filter drop-shadow-md transition-transform duration-300 group-hover:scale-108"
+          className="h-full w-full object-contain filter drop-shadow-md transition-transform duration-300 group-hover:scale-105"
         />
 
         {/* Live status badge */}
@@ -30,9 +31,16 @@ function ChannelCardInner({ channel, onSelect, active }: ChannelCardProps) {
 
         {/* Stream quality indicator — derived from channel name if available */}
         <div className="absolute right-2.5 top-2.5 flex items-center gap-1 z-10">
-          <span className="rounded-md bg-black/65 px-1.5 py-0.5 text-[9px] font-bold text-white/85 font-mono backdrop-blur-md border border-white/10">
+          <span className="rounded-md bg-[#070a12]/75 px-1.5 py-0.5 text-[9px] font-bold text-cyan-300 font-mono backdrop-blur-md border border-cyan-400/25">
             {channel.name.includes("1080") ? "1080p" : channel.name.includes("720") ? "720p" : channel.name.includes("576") ? "576p" : channel.name.includes("480") ? "480p" : "HD"}
           </span>
+        </div>
+
+        {/* Hover play indicator */}
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#070a12]/40 opacity-0 backdrop-blur-[1.5px] transition-opacity duration-200 group-hover:opacity-100">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-tr from-cyan-400 to-indigo-500 text-slate-950 shadow-lg shadow-cyan-500/35">
+            <Play className="h-4 w-4 fill-current ml-0.5" />
+          </div>
         </div>
 
         {/* Favorite toggle button */}
@@ -40,22 +48,22 @@ function ChannelCardInner({ channel, onSelect, active }: ChannelCardProps) {
           <FavoriteButton
             channelId={channel.id}
             channelName={channel.name}
-            className="h-7 w-7 border-white/20 bg-black/70 backdrop-blur-md shadow-md"
+            className="h-7 w-7 border-slate-400/25 bg-[#070a12]/80 backdrop-blur-md shadow-md"
           />
         </div>
 
         {/* Specular shimmer overlay on hover */}
-        <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.04] to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-cyan-400/[0.05] to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100 pointer-events-none" />
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-3.5 bg-gradient-to-b from-white/[0.02] to-transparent">
+      <div className="flex flex-1 flex-col justify-between p-3.5 bg-gradient-to-b from-slate-900/35 to-transparent">
         <div>
-          <h3 className="line-clamp-1 text-xs sm:text-sm font-bold text-white group-hover:text-primary transition-colors">
+          <h3 className="line-clamp-1 text-xs sm:text-sm font-bold text-slate-100 group-hover:text-cyan-300 transition-colors">
             {channel.name}
           </h3>
-          <div className="mt-1.5 flex items-center gap-1.5 text-[10px] sm:text-[11px] text-white/50">
+          <div className="mt-1.5 flex items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-400">
             {channel.group && (
-              <span className="line-clamp-1 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-white/70 font-medium">
+              <span className="line-clamp-1 rounded-md bg-slate-800/80 border border-slate-400/15 px-1.5 py-0.5 text-slate-200/90 font-medium">
                 {channel.group}
               </span>
             )}
@@ -68,8 +76,8 @@ function ChannelCardInner({ channel, onSelect, active }: ChannelCardProps) {
 
   const containerClass = `group relative flex flex-col overflow-hidden rounded-2xl border transition-all duration-250 ${
     active
-      ? "border-primary bg-primary/[0.08] shadow-[0_0_24px_rgba(255,107,53,0.35)] ring-1 ring-primary"
-      : "border-white/10 bg-gradient-to-b from-white/[0.05] via-white/[0.02] to-[#0a0d16]/80 backdrop-blur-md hover:-translate-y-1 hover:border-primary/50 hover:shadow-[0_16px_36px_-12px_rgba(255,107,53,0.25)] focus-visible:-translate-y-1"
+      ? "border-cyan-400 bg-cyan-400/[0.10] shadow-[0_0_24px_rgba(34,211,238,0.30)] ring-1 ring-cyan-400"
+      : "border-slate-400/15 bg-gradient-to-b from-[#131c31]/70 via-[#0d1322]/85 to-[#070a12]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md hover:-translate-y-1 hover:border-cyan-400/50 hover:shadow-[0_18px_38px_-12px_rgba(34,211,238,0.24)] focus-visible:-translate-y-1"
   }`;
 
   if (onSelect) {

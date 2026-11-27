@@ -162,9 +162,9 @@ export default function KidsPage() {
   return (
     <div className="page-container pt-4 sm:pt-8">
       {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-white/10 bg-gradient-to-tr from-[#0d0b1a] via-[#100b1e] to-[#0e1020] p-4 sm:p-8 lg:p-10 shadow-2xl">
-        <div className="absolute -right-16 -top-16 h-72 w-72 rounded-full bg-purple-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute -left-16 -bottom-16 h-72 w-72 rounded-full bg-pink-500/10 blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-400/15 bg-gradient-to-tr from-[#0e1428] via-[#13122b] to-[#0b1020] p-4 sm:p-8 lg:p-10 shadow-2xl">
+        <div className="absolute -right-16 -top-16 h-72 w-72 rounded-full bg-indigo-500/18 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 h-72 w-72 rounded-full bg-cyan-400/12 blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-2xl">

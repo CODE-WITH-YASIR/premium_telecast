@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
 import { ToastProvider } from "@/context/ToastContext";
 import { AuthProvider } from "@/context/AuthContext";
 
@@ -36,7 +37,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#060709",
+  themeColor: "#070A12",
   width: "device-width",
   initialScale: 1,
 };
@@ -56,6 +57,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               Skip to main content
             </a>
             <main id="main-content" tabIndex={-1}>{children}</main>
+            <Footer />
           </AuthProvider>
         </ToastProvider>
       </body>

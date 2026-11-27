@@ -59,19 +59,19 @@ export default function TamilTvPage() {
   return (
     <div className="page-container pt-4 sm:pt-8">
       {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-white/10 bg-gradient-to-tr from-[#0b101b] via-[#090b10] to-[#14120a] p-4 sm:p-8 lg:p-10 shadow-2xl backdrop-blur-2xl">
-        <div className="absolute -right-16 -top-16 h-72 w-72 rounded-full bg-primary/10 blur-3xl pointer-events-none" />
-        <div className="absolute -left-16 -bottom-16 h-72 w-72 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-400/15 bg-gradient-to-tr from-[#0d1426] via-[#090e1a] to-[#13192e] p-4 sm:p-8 lg:p-10 shadow-2xl backdrop-blur-2xl">
+        <div className="absolute -right-16 -top-16 h-72 w-72 rounded-full bg-cyan-400/12 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col gap-4 sm:gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-0.5 sm:px-3.5 sm:py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-primary shadow-sm">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-400/10 px-3 py-0.5 sm:px-3.5 sm:py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-cyan-300 shadow-sm">
               <Radio className="h-3 w-3 sm:h-3.5 sm:w-3.5 animate-pulse" />
               <span>100% Verified Tamil Channels</span>
             </div>
 
-            <h1 className="mt-2 sm:mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">
-              Tamil Live <span className="bg-gradient-to-r from-primary via-amber-300 to-orange-400 bg-clip-text text-transparent">TV</span>
+            <h1 className="mt-2 sm:mt-3 text-2xl font-extrabold tracking-tight text-slate-50 sm:text-4xl lg:text-5xl">
+              Tamil Live <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-amber-300 bg-clip-text text-transparent">TV</span>
             </h1>
 
             <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-white/70 leading-relaxed">
@@ -154,7 +154,7 @@ export default function TamilTvPage() {
 
             <Link
               href={`/tamil/${featured.id}`}
-              className="inline-flex items-center justify-center gap-2 rounded-xl sm:rounded-2xl bg-primary px-4 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm font-bold text-black shadow-lg shadow-primary/20 hover:bg-primary-hover active:scale-95 transition"
+              className="inline-flex items-center justify-center gap-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#ff5e3a] to-[#ffb703] px-4 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm font-bold text-slate-950 shadow-lg shadow-[#ff5e3a]/25 hover:brightness-110 active:scale-95 transition"
             >
               <span>Watch Live</span>
               <ArrowRight className="h-4 w-4" />

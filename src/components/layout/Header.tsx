@@ -68,25 +68,29 @@ export function Header() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#050609]/85 backdrop-blur-2xl transition-all">
+      <header className="sticky top-0 z-40 border-b border-slate-400/15 bg-[#070a12]/80 backdrop-blur-2xl shadow-[0_8px_32px_rgba(2,6,23,0.45)] transition-all">
         <div className="mx-auto flex h-16 max-w-[1680px] items-center justify-between gap-4 px-4 sm:px-6">
           {/* Brand Logo */}
           <Link href="/" className="group flex items-center gap-3 shrink-0">
-            <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-primary/30 via-orange-500/20 to-primary/10 border border-primary/40 shadow-lg shadow-primary/20 transition group-hover:scale-105 group-hover:border-primary/60">
-              <Radio className="h-5 w-5 text-primary animate-pulse" aria-hidden="true" />
-              <div className="absolute -inset-1 rounded-2xl bg-primary/25 blur-md -z-10 opacity-40 group-hover:opacity-100 transition" />
+            <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-cyan-400/25 via-indigo-500/20 to-sky-400/10 border border-cyan-400/40 shadow-lg shadow-cyan-500/15 transition group-hover:scale-105 group-hover:border-cyan-300/70">
+              <Radio className="h-5 w-5 text-cyan-300 animate-pulse" aria-hidden="true" />
+              <div className="absolute -inset-1 rounded-2xl bg-cyan-400/25 blur-md -z-10 opacity-40 group-hover:opacity-100 transition" />
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-1.5">
-                <span className="text-sm sm:text-base font-black tracking-tight text-white leading-none">
-                  NIYAN <span className="bg-gradient-to-r from-primary to-orange-400 bg-clip-text text-transparent">LIVE STREAM</span>
+                <span className="text-sm sm:text-base font-black tracking-tight text-slate-50 leading-none">
+                  NIYAN{" "}
+                  <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-indigo-400 bg-clip-text text-transparent">
+                    LIVE STREAM
+                  </span>
                 </span>
-                <span className="hidden sm:inline-flex items-center rounded-full bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.2 text-[9px] font-bold text-emerald-400">
+                <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   LIVE
                 </span>
               </div>
-              <span className="text-[10px] tracking-widest text-white/40 uppercase font-mono mt-0.5">
-                Ultra-HD Streaming
+              <span className="text-[10px] tracking-widest text-slate-400 uppercase font-mono mt-0.5">
+                Ultra-HD Broadcast
               </span>
             </div>
           </Link>
@@ -106,13 +110,13 @@ export function Header() {
                   className={cn(
                     "relative flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-wider transition-all duration-200",
                     active
-                      ? "text-white bg-white/[0.1] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.2)]"
-                      : "text-white/65 hover:text-white hover:bg-white/[0.05]"
+                      ? "text-white bg-cyan-400/12 border border-cyan-400/25 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.18)]"
+                      : "text-slate-300/80 hover:text-white hover:bg-slate-800/60"
                   )}
                 >
                   <span>{link.label}</span>
                   {link.badge && (
-                    <span className="rounded-full bg-primary/20 border border-primary/40 px-1.5 py-0.2 text-[9px] font-extrabold text-primary">
+                    <span className="rounded-full bg-amber-400/15 border border-amber-400/35 px-1.5 py-0.2 text-[9px] font-extrabold text-amber-300">
                       {link.badge}
                     </span>
                   )}
@@ -122,7 +126,7 @@ export function Header() {
                     </span>
                   )}
                   {active && (
-                    <span className="absolute inset-x-3 -bottom-[14px] h-[2.5px] rounded-full bg-gradient-to-r from-transparent via-primary to-transparent shadow-[0_0_8px_rgba(255,107,53,0.8)]" />
+                    <span className="absolute inset-x-3 -bottom-[14px] h-[2.5px] rounded-full bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_10px_rgba(34,211,238,0.85)]" />
                   )}
                 </Link>
               );
@@ -298,14 +302,14 @@ export function Header() {
 
       {/* Mobile Bottom Navigation Dock */}
       <nav
-        className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-white/10 bg-[#06070b]/92 px-2 pb-safe backdrop-blur-2xl lg:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-slate-400/15 bg-[#070a12]/90 px-2 pb-safe backdrop-blur-2xl shadow-[0_-8px_32px_rgba(2,6,23,0.6)] lg:hidden"
         aria-label="Mobile quick actions"
       >
         <Link
           href="/"
           className={cn(
             "flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition",
-            pathname === "/" ? "text-primary font-bold" : "text-white/50 hover:text-white"
+            pathname === "/" ? "text-cyan-300 font-bold" : "text-slate-400 hover:text-white"
           )}
         >
           <Radio className="h-4.5 w-4.5" />
@@ -315,7 +319,7 @@ export function Header() {
           href="/live"
           className={cn(
             "flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition",
-            pathname === "/live" ? "text-primary font-bold" : "text-white/50 hover:text-white"
+            pathname === "/live" ? "text-cyan-300 font-bold" : "text-slate-400 hover:text-white"
           )}
         >
           <Tv className="h-4.5 w-4.5" />
@@ -325,17 +329,17 @@ export function Header() {
           href="/tamil"
           className={cn(
             "flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition",
-            pathname === "/tamil" ? "text-primary font-bold" : "text-white/50 hover:text-white"
+            pathname === "/tamil" ? "text-amber-300 font-bold" : "text-slate-400 hover:text-white"
           )}
         >
-          <Sparkles className="h-4.5 w-4.5 text-orange-400" />
+          <Sparkles className="h-4.5 w-4.5 text-amber-400" />
           <span>Tamil</span>
         </Link>
         <Link
           href="/kids"
           className={cn(
             "flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition",
-            pathname === "/kids" || pathname === "/tamil-kids" ? "text-purple-400 font-bold" : "text-white/50 hover:text-white"
+            pathname === "/kids" || pathname === "/tamil-kids" ? "text-indigo-300 font-bold" : "text-slate-400 hover:text-white"
           )}
         >
           <Baby className="h-4.5 w-4.5" />
@@ -345,7 +349,7 @@ export function Header() {
           href="/favorites"
           className={cn(
             "relative flex flex-col items-center gap-1 px-3 py-1 text-[10px] font-medium transition",
-            pathname === "/favorites" ? "text-rose-400 font-bold" : "text-white/50 hover:text-white"
+            pathname === "/favorites" ? "text-rose-400 font-bold" : "text-slate-400 hover:text-white"
           )}
         >
           <Heart className="h-4.5 w-4.5" />
