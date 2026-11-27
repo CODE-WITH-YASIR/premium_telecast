@@ -1,16 +1,23 @@
 import { NextResponse } from "next/server";
 import { getCachedTamilChannels } from "@/lib/tamil/cache";
-import { checkRateLimit, getClientKey } from "@/lib/rateLimit";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  getClientKey,
+} from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET(request: Request) {
-  const rate = checkRateLimit(getClientKey(request), { limit: 120, windowMs: 60_000 });
+  const rate = await checkDistributedRateLimit(getClientKey(request, "tamil"), {
+    limit: 240,
+    windowMs: 60_000,
+  });
   if (!rate.allowed) {
     return NextResponse.json(
       { error: "Too many requests" },
-      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+      { status: 429, headers: buildRateLimitHeaders(rate) }
     );
   }
 
@@ -18,11 +25,17 @@ export async function GET(request: Request) {
   const force = url.searchParams.get("force") === "true";
   const query = url.searchParams.get("q")?.toLowerCase().trim() || "";
   const category = url.searchParams.get("category")?.toLowerCase().trim() || "";
+  const summaryOnly = url.searchParams.get("fields") === "summary";
+  const pageParam = Number.parseInt(url.searchParams.get("page") || "1", 10);
+  const limitParam = url.searchParams.get("limit");
+  const limit = limitParam ? Math.min(500, Math.max(1, Number.parseInt(limitParam, 10) || 100)) : 0;
+  const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
 
   try {
     const snapshot = await getCachedTamilChannels({ force });
 
-    let filtered = snapshot.channels;
+    const sourceList = summaryOnly ? snapshot.summaries : snapshot.channels;
+    let filtered = sourceList as Array<(typeof snapshot.channels)[number] | (typeof snapshot.summaries)[number]>;
 
     if (query) {
       filtered = filtered.filter(
@@ -38,10 +51,21 @@ export async function GET(request: Request) {
       filtered = filtered.filter((c) => c.category.toLowerCase() === category);
     }
 
+    const total = filtered.length;
+    let sliced = filtered;
+    let hasMore = false;
+    if (limit > 0) {
+      const start = (page - 1) * limit;
+      sliced = filtered.slice(start, start + limit);
+      hasMore = start + sliced.length < total;
+    }
+
     return NextResponse.json(
       {
-        channels: filtered,
-        total: filtered.length,
+        channels: sliced,
+        total,
+        page,
+        hasMore,
         verifiedCount: snapshot.stats.verified_channels,
         lastUpdated: snapshot.stats.last_health_scan_at || snapshot.stats.last_sync_at,
         stats: {
@@ -53,7 +77,8 @@ export async function GET(request: Request) {
       {
         status: 200,
         headers: {
-          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=300",
+          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+          ...buildRateLimitHeaders(rate),
         },
       }
     );

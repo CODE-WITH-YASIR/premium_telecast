@@ -1,10 +1,30 @@
 import { NextResponse } from "next/server";
+import { requireAdminRequest } from "@/lib/admin";
 import { tamilStore } from "@/lib/tamil/store";
 import { invalidateTamilCache } from "@/lib/tamil/cache";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  getClientKey,
+} from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
 export async function PUT(request: Request) {
+  const rate = await checkDistributedRateLimit(getClientKey(request, "admin-tamil-channels"), {
+    limit: 60,
+    windowMs: 60_000,
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests" },
+      { status: 429, headers: buildRateLimitHeaders(rate) }
+    );
+  }
+
+  const auth = requireAdminRequest(request);
+  if (!auth.authorized && auth.errorResponse) return auth.errorResponse;
+
   try {
     const body = await request.json();
     const { channelId, streamId, active } = body;
@@ -33,4 +53,3 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
-

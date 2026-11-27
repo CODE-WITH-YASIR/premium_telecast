@@ -3,26 +3,40 @@
 import { CACHE_TTL_MS, AUTO_REFRESH_INTERVAL_MS } from "./config";
 import type { Channel, SourceResult } from "./types";
 
-const CACHE_KEY = "niyan-live-stream:channel-cache:v1";
+const CACHE_KEY = "niyan-live-stream:channel-cache:v2";
+const INITIAL_HIGH_PRIORITY_LIMIT = 450;
 
 interface ChannelsApiResponse {
   channels: Channel[];
+  total?: number;
+  hasMore?: boolean;
   lastUpdated: number | null;
   sourceResults: SourceResult[];
   error: string | null;
 }
 
 /**
- * Fetches from our own /api/channels route — never the raw IPTV playlist
- * directly. The playlist itself is fetched and cached exactly once per TTL
- * window, server-side (lib/iptv/serverCache.ts), no matter how many browser
- * clients call this. This is what keeps 1000 concurrent users from turning
- * into 1000 separate playlist downloads against the upstream provider.
+ * Fetches curated HTTPS-prioritized summary slice first (~95KB instead of 8.88MB) so mobile
+ * browsers, tablets, and HomePage render instantaneously without exhausting memory or
+ * overflowing the 5MB localStorage quota. Full index can be hydrated on demand via loadFull().
  */
-async function fetchFromApi(signal: AbortSignal, force: boolean): Promise<ChannelsApiResponse> {
-  const res = await fetch(`/api/channels${force ? "?force=true" : ""}`, {
+async function fetchFromApi(
+  signal: AbortSignal,
+  force: boolean,
+  full = false
+): Promise<ChannelsApiResponse> {
+  const params = new URLSearchParams({
+    fields: "summary",
+    prioritizeHttps: "1",
+  });
+  if (!full) {
+    params.set("limit", String(INITIAL_HIGH_PRIORITY_LIMIT));
+  }
+  if (force) params.set("force", "true");
+
+  const res = await fetch(`/api/channels?${params.toString()}`, {
     signal,
-    cache: "no-store", // freshness is governed by the server-side cache, not the browser HTTP cache
+    cache: "default",
   });
 
   if (res.status === 429) {
@@ -41,9 +55,11 @@ async function fetchFromApi(signal: AbortSignal, force: boolean): Promise<Channe
 
 export interface ChannelStoreState {
   channels: Channel[];
-  loading: boolean; // true only for the very first load with no data yet
-  refreshing: boolean; // true while a background refresh is in flight
-  error: string | null; // human-readable error from the most recent attempt
+  totalAvailable: number;
+  hasMore: boolean;
+  loading: boolean;
+  refreshing: boolean;
+  error: string | null;
   sourceResults: SourceResult[];
   lastUpdated: number | null;
 }
@@ -52,6 +68,8 @@ type Listener = () => void;
 
 const SERVER_SNAPSHOT: ChannelStoreState = Object.freeze({
   channels: [],
+  totalAvailable: 0,
+  hasMore: false,
   loading: true,
   refreshing: false,
   error: null,
@@ -59,20 +77,14 @@ const SERVER_SNAPSHOT: ChannelStoreState = Object.freeze({
   lastUpdated: null,
 });
 
-/**
- * Shared client-side channel store, implemented as a plain module-level
- * singleton consumed via useSyncExternalStore. All hooks/components read the
- * same snapshot, so the playlist is fetched once and shared everywhere
- * instead of every page independently re-fetching it.
- */
 class ChannelStore {
   private state: ChannelStoreState = { ...SERVER_SNAPSHOT };
-
   private listeners = new Set<Listener>();
   private inFlight: Promise<void> | null = null;
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private abortController: AbortController | null = null;
   private hydrated = false;
+  private loadedFull = false;
 
   subscribe = (listener: Listener): (() => void) => {
     this.listeners.add(listener);
@@ -96,48 +108,54 @@ class ChannelStore {
       if (!raw) return;
       const parsed = JSON.parse(raw) as {
         channels: Channel[];
+        totalAvailable?: number;
+        hasMore?: boolean;
         lastUpdated: number;
       };
       if (Array.isArray(parsed.channels) && parsed.channels.length > 0) {
         this.setState({
           channels: parsed.channels,
+          totalAvailable: parsed.totalAvailable ?? parsed.channels.length,
+          hasMore: Boolean(parsed.hasMore),
           lastUpdated: parsed.lastUpdated,
           loading: false,
         });
       }
     } catch {
-      // Corrupted cache — ignore and fetch fresh. Never let a bad cache entry
-      // crash the app.
+      // ignore corrupted cache
     }
   }
 
   private persistToCache() {
     if (typeof window === "undefined") return;
-    const channels = this.state.channels;
-    const lastUpdated = this.state.lastUpdated;
-
-    // Use requestIdleCallback / setTimeout so we never freeze UI thread during JSON operations
-    const defer = typeof window.requestIdleCallback === "function" ? window.requestIdleCallback : setTimeout;
+    const { channels, totalAvailable, hasMore, lastUpdated } = this.state;
+    const defer =
+      typeof window.requestIdleCallback === "function" ? window.requestIdleCallback : setTimeout;
     defer(() => {
       try {
-        // Store essential channel metadata safely
+        // Keep localStorage payload well under 500KB so mobile quota never overflows
         const payload = JSON.stringify({
-          channels: channels.slice(0, 1500),
+          channels: channels.slice(0, INITIAL_HIGH_PRIORITY_LIMIT),
+          totalAvailable,
+          hasMore,
           lastUpdated,
         });
         window.localStorage.setItem(CACHE_KEY, payload);
       } catch {
-        // localStorage quota exceeded or private mode - continue safely in memory
+        // ignore quota limits safely
       }
     });
   }
 
-  /** Fetches fresh data. Concurrent calls reuse the same in-flight request. */
-  async refresh(options: { force?: boolean } = {}): Promise<void> {
+  async refresh(options: { force?: boolean; full?: boolean } = {}): Promise<void> {
     this.hydrateFromCache();
 
+    const wantFull = Boolean(options.full) || this.loadedFull;
     const isFresh =
-      this.state.lastUpdated !== null && Date.now() - this.state.lastUpdated < CACHE_TTL_MS;
+      this.state.lastUpdated !== null &&
+      Date.now() - this.state.lastUpdated < CACHE_TTL_MS &&
+      (!options.full || this.loadedFull);
+
     if (isFresh && !options.force && this.state.channels.length > 0) {
       return;
     }
@@ -159,12 +177,9 @@ class ChannelStore {
 
     this.inFlight = (async () => {
       try {
-        const result = await fetchFromApi(controller.signal, Boolean(options.force));
+        const result = await fetchFromApi(controller.signal, Boolean(options.force), wantFull);
 
         if (result.error && result.channels.length === 0) {
-          // Server had nothing usable to give us (upstream totally down, no
-          // prior cache): never wipe good local data with []. Surface the
-          // error but keep whatever channels we already had.
           this.setState({
             loading: false,
             refreshing: false,
@@ -177,8 +192,12 @@ class ChannelStore {
           return;
         }
 
+        if (wantFull) this.loadedFull = true;
+
         this.setState({
           channels: result.channels,
+          totalAvailable: result.total ?? result.channels.length,
+          hasMore: Boolean(result.hasMore),
           loading: false,
           refreshing: false,
           error: null,

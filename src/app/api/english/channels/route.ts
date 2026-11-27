@@ -1,16 +1,23 @@
 import { NextResponse } from "next/server";
-import { englishStore } from "@/lib/english/store";
-import { checkRateLimit, getClientKey } from "@/lib/rateLimit";
+import { getCachedEnglishChannels } from "@/lib/english/cache";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  getClientKey,
+} from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET(request: Request) {
-  const rate = checkRateLimit(getClientKey(request), { limit: 120, windowMs: 60_000 });
+  const rate = await checkDistributedRateLimit(getClientKey(request, "english"), {
+    limit: 240,
+    windowMs: 60_000,
+  });
   if (!rate.allowed) {
     return NextResponse.json(
       { error: "Too many requests" },
-      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+      { status: 429, headers: buildRateLimitHeaders(rate) }
     );
   }
 
@@ -18,17 +25,20 @@ export async function GET(request: Request) {
   const force = url.searchParams.get("force") === "true";
   const query = url.searchParams.get("q")?.toLowerCase().trim() || "";
   const category = url.searchParams.get("category")?.toLowerCase().trim() || "";
-
-  if (force) {
-    englishStore.reloadFromDisk();
-  }
+  const summaryOnly = url.searchParams.get("fields") === "summary";
+  const pageParam = Number.parseInt(url.searchParams.get("page") || "1", 10);
+  const limitParam = url.searchParams.get("limit");
+  const limit = limitParam ? Math.min(500, Math.max(1, Number.parseInt(limitParam, 10) || 100)) : 0;
+  const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
 
   try {
-    let channels = englishStore.getAllChannels(true);
-    const stats = englishStore.getSyncStats();
+    const snapshot = await getCachedEnglishChannels({ force });
+
+    const sourceList = summaryOnly ? snapshot.summaries : snapshot.channels;
+    let filtered = sourceList as Array<(typeof snapshot.channels)[number] | (typeof snapshot.summaries)[number]>;
 
     if (query) {
-      channels = channels.filter(
+      filtered = filtered.filter(
         (c) =>
           c.name.toLowerCase().includes(query) ||
           c.normalized_name.includes(query) ||
@@ -39,28 +49,40 @@ export async function GET(request: Request) {
 
     if (category && category !== "all") {
       if (category === "kids-all") {
-        channels = channels.filter((c) => c.category === "Kids" || c.category === "Animation");
+        filtered = filtered.filter((c) => c.category === "Kids" || c.category === "Animation");
       } else {
-        channels = channels.filter((c) => c.category.toLowerCase() === category);
+        filtered = filtered.filter((c) => c.category.toLowerCase() === category);
       }
+    }
+
+    const total = filtered.length;
+    let sliced = filtered;
+    let hasMore = false;
+    if (limit > 0) {
+      const start = (page - 1) * limit;
+      sliced = filtered.slice(start, start + limit);
+      hasMore = start + sliced.length < total;
     }
 
     return NextResponse.json(
       {
-        channels,
-        total: channels.length,
-        verifiedCount: stats.verified_channels,
-        lastUpdated: stats.last_health_scan_at || stats.last_sync_at,
+        channels: sliced,
+        total,
+        page,
+        hasMore,
+        verifiedCount: snapshot.stats.verified_channels,
+        lastUpdated: snapshot.stats.last_health_scan_at || snapshot.stats.last_sync_at,
         stats: {
-          lastChecked: stats.last_health_scan_at,
-          availabilityRate: stats.availability_rate,
-          averageLatencyMs: stats.average_latency_ms,
+          lastChecked: snapshot.stats.last_health_scan_at,
+          availabilityRate: snapshot.stats.availability_rate,
+          averageLatencyMs: snapshot.stats.average_latency_ms,
         },
       },
       {
         status: 200,
         headers: {
-          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=300",
+          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+          ...buildRateLimitHeaders(rate),
         },
       }
     );

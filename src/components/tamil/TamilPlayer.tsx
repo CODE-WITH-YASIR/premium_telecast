@@ -22,6 +22,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { validateStreamUrl, type PlayerError } from "@/lib/player/errors";
+import { detectPlaybackCapabilities, getNetworkAdaptationProfile } from "@/lib/player/capabilities";
 import { PlayerStatusBadge, type PlaybackBadgeStatus } from "@/components/player/PlayerStatusBadge";
 import { cn } from "@/lib/utils";
 import type { TamilStream } from "@/lib/tamil/types";
@@ -214,16 +215,27 @@ export const TamilPlayer = memo(function TamilPlayer({
       if (currentSessionId !== sessionCountRef.current || !mountedRef.current) return;
 
       const isHls = url.toLowerCase().includes(".m3u8") || !url.includes(".mp4");
+      const caps = detectPlaybackCapabilities(video, Boolean(HlsModule && HlsModule.isSupported()));
+      const netProfile = getNetworkAdaptationProfile();
       const canUseHlsJs = Boolean(HlsModule && HlsModule.isSupported() && isHls);
-      const canUseNativeHls = Boolean(video.canPlayType("application/vnd.apple.mpegurl") && isHls);
+      const canUseNativeHls = Boolean(caps.nativeHlsSupported && isHls);
+
+      if (isHls && !canUseHlsJs && !canUseNativeHls) {
+        attemptFailover("Device browser does not support adaptive HLS playback");
+        return;
+      }
 
       // Strategy A: Hls.js
       if (canUseHlsJs && HlsModule) {
         const hls = new HlsModule({
           enableWorker: true,
           lowLatencyMode: false,
-          backBufferLength: 60,
-          maxBufferLength: 30,
+          startLevel: netProfile.startLevel,
+          capLevelToPlayerSize: netProfile.capLevelToPlayerSize,
+          backBufferLength: netProfile.backBufferLength,
+          maxBufferLength: netProfile.maxBufferLength,
+          maxMaxBufferLength: netProfile.maxMaxBufferLength,
+          maxBufferSize: netProfile.maxBufferSizeBytes,
           manifestLoadingTimeOut: 12000,
           manifestLoadingMaxRetry: 2,
           levelLoadingTimeOut: 12000,
@@ -514,17 +526,17 @@ export const TamilPlayer = memo(function TamilPlayer({
       {(playbackState === "CONNECTING" ||
         playbackState === "BUFFERING" ||
         playbackState === "FAILING_OVER") && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/75 backdrop-blur-md">
-          <Loader2 className="h-10 w-10 animate-spin text-primary" />
-          <p className="text-xs sm:text-sm font-semibold text-white/90">
-            {playbackState === "FAILING_OVER"
-              ? "Connecting to verified backup stream…"
-              : playbackState === "BUFFERING"
-              ? "Buffering live stream…"
-              : `Connecting to ${title} (Source ${activeStreamIndex + 1}/${streams.length})…`}
-          </p>
-        </div>
-      )}
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/75 backdrop-blur-md">
+            <Loader2 className="h-10 w-10 animate-spin text-primary" />
+            <p className="text-xs sm:text-sm font-semibold text-white/90">
+              {playbackState === "FAILING_OVER"
+                ? "Connecting to verified backup stream…"
+                : playbackState === "BUFFERING"
+                  ? "Buffering live stream…"
+                  : `Connecting to ${title} (Source ${activeStreamIndex + 1}/${streams.length})…`}
+            </p>
+          </div>
+        )}
 
       {/* Playback Error Overlay */}
       {playbackState === "ERROR" && (

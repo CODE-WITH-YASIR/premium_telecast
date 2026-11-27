@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { PlayerStatusBadge, type PlaybackBadgeStatus } from "./PlayerStatusBadge";
 import { validateStreamUrl, type PlayerError } from "@/lib/player/errors";
+import { detectPlaybackCapabilities, getNetworkAdaptationProfile } from "@/lib/player/capabilities";
 import { cn } from "@/lib/utils";
 
 export type PlayerStatus = "idle" | "loading" | "buffering" | "playing" | "paused" | "error";
@@ -271,8 +272,19 @@ export const VideoPlayer = memo(function VideoPlayer({
       if (currentSessionId !== sessionCountRef.current || !mountedRef.current) return;
 
       const isHlsUrl = url.toLowerCase().includes(".m3u8") || url.includes("hls") || !url.includes(".mp4");
+      const caps = detectPlaybackCapabilities(video, Boolean(HlsModule && HlsModule.isSupported()));
+      const netProfile = getNetworkAdaptationProfile();
       const canUseHlsJs = Boolean(HlsModule && HlsModule.isSupported() && isHlsUrl);
-      const canUseNativeHls = Boolean(video.canPlayType("application/vnd.apple.mpegurl") && isHlsUrl);
+      const canUseNativeHls = Boolean(caps.nativeHlsSupported && isHlsUrl);
+
+      if (isHlsUrl && !canUseHlsJs && !canUseNativeHls) {
+        safeSetStatus("error", {
+          code: "UNSUPPORTED",
+          message: "This browser does not support adaptive HLS streaming. Try Chrome, Safari, Edge, or update your mobile browser.",
+          diagnostic: `MSE HLS: ${caps.hlsJsSupported}, Native HLS: ${caps.nativeHlsSupported}, H264: ${caps.h264Supported}`,
+        });
+        return;
+      }
 
       // Strategy A: Hls.js (MSE supported — Chrome, Edge, Firefox, Android)
       if (canUseHlsJs && HlsModule) {
@@ -281,10 +293,12 @@ export const VideoPlayer = memo(function VideoPlayer({
         const hls = new HlsModule({
           enableWorker: true,
           lowLatencyMode: false,
-          backBufferLength: 60,
-          maxBufferLength: 30,
-          maxMaxBufferLength: 60,
-          maxBufferSize: 30 * 1000 * 1000, // 30MB
+          startLevel: netProfile.startLevel,
+          capLevelToPlayerSize: netProfile.capLevelToPlayerSize,
+          backBufferLength: netProfile.backBufferLength,
+          maxBufferLength: netProfile.maxBufferLength,
+          maxMaxBufferLength: netProfile.maxMaxBufferLength,
+          maxBufferSize: netProfile.maxBufferSizeBytes,
           liveSyncDurationCount: 3,
           liveMaxLatencyDurationCount: 10,
           manifestLoadingTimeOut: 15000,

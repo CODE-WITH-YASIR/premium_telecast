@@ -35,6 +35,7 @@ export interface PlaylistSource {
 export interface SourceResult {
   sourceId: string;
   channels: Channel[];
+  channelCount?: number;
   skippedEntries: number;
   error: string | null;
 }

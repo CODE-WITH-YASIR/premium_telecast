@@ -65,6 +65,7 @@ export async function fetchAllChannels(signal: AbortSignal): Promise<FetchChanne
   // while enriching missing metadata (group, language, country, logo, tvgId) from later sources.
   const byUrl = new Map<string, Channel>();
   for (const result of sourceResults) {
+    result.channelCount = result.channels.length;
     for (const channel of result.channels) {
       const key = channel.streamUrl.toLowerCase();
       const existing = byUrl.get(key);
@@ -84,6 +85,8 @@ export async function fetchAllChannels(signal: AbortSignal): Promise<FetchChanne
         if (!existing.tvgId && channel.tvgId) existing.tvgId = channel.tvgId;
       }
     }
+    // Release raw un-deduplicated playlist array to save RAM and avoid bloating JSON responses
+    result.channels = [];
   }
   const channels = Array.from(byUrl.values());
 

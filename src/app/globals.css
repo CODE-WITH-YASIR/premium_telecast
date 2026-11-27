@@ -410,3 +410,24 @@ header nav { overflow: visible; }
 
 /* ─── PAGE CONTENT OFFSET (for fixed bottom mobile nav) ─────────────────────*/
 main { padding-bottom: 0; }
+
+/* ─── MOBILE & LOW-END DEVICE GPU / SCROLL OPTIMIZATION ────────────────────*/
+.card-virtual {
+  content-visibility: auto;
+  contain-intrinsic-size: 250px;
+}
+
+@media (max-width: 768px) {
+  body {
+    /* Avoid full-viewport software repaint per scroll frame on Android/iOS Safari */
+    background-attachment: scroll;
+  }
+  .orb-animate {
+    animation: none;
+  }
+  .glass,
+  .glass-card {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+}

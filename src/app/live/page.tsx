@@ -39,7 +39,7 @@ import { EmptyState, ErrorState } from "@/components/ui/States";
 import type { Channel } from "@/lib/iptv/types";
 
 function LivePageContent() {
-  const { channels, loading, error, refreshing, lastUpdated, refresh } = useChannels();
+  const { channels, hasMore, totalAvailable, loading, error, refreshing, lastUpdated, refresh, loadFullCatalog } = useChannels();
   const { recordWatch } = useAuth();
   const searchParams = useSearchParams();
 
@@ -424,6 +424,22 @@ function LivePageContent() {
             />
           ) : (
             <ChannelGrid channels={filtered} onSelectChannel={selectChannel} />
+          )}
+          {hasMore && (
+            <div className="mt-8 flex flex-col items-center gap-2 text-center">
+              <p className="text-xs text-slate-400">
+                Showing {channels.length.toLocaleString()} prioritized HTTPS channels out of{" "}
+                {totalAvailable.toLocaleString()} total global feeds.
+              </p>
+              <button
+                type="button"
+                onClick={() => void loadFullCatalog()}
+                disabled={refreshing}
+                className="inline-flex items-center gap-2 rounded-full border border-cyan-400/35 bg-cyan-400/10 px-5 py-2.5 text-xs font-bold text-cyan-300 hover:bg-cyan-400/20 transition disabled:opacity-50"
+              >
+                {refreshing ? "Loading full catalog…" : `Load All ${totalAvailable.toLocaleString()} Global Channels`}
+              </button>
+            </div>
           )}
         </div>
       </div>

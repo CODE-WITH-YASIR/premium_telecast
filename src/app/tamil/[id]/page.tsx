@@ -48,10 +48,7 @@ export default function TamilChannelDetailPage({
   const loadChannelData = useCallback(async () => {
     setLoading(true);
     try {
-      const [chanRes, stRes] = await Promise.all([
-        fetch(`/api/tamil/channels/${encodeURIComponent(id)}`),
-        fetch(`/api/tamil/channels/${encodeURIComponent(id)}/streams`),
-      ]);
+      const chanRes = await fetch(`/api/tamil/channels/${encodeURIComponent(id)}`);
 
       if (!chanRes.ok) {
         setNotFound(true);
@@ -59,7 +56,6 @@ export default function TamilChannelDetailPage({
       }
 
       const chanData = await chanRes.json();
-      const stData = stRes.ok ? await stRes.json() : { streams: [] };
 
       const pogoChuttiCheck = validatePogoOrChutti({
         id: chanData.channel.id,
@@ -74,8 +70,8 @@ export default function TamilChannelDetailPage({
 
       setChannel(chanData.channel);
       setStreams(
-        stData.streams?.length > 0
-          ? stData.streams
+        chanData.channel.streams?.length > 0
+          ? chanData.channel.streams
           : [
               {
                 id: `${id}_primary`,

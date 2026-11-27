@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { TamilCategory, TamilChannel } from "@/lib/tamil/types";
 
 interface UseTamilChannelsOptions {
@@ -9,7 +9,7 @@ interface UseTamilChannelsOptions {
   autoRefresh?: boolean;
 }
 
-interface TamilChannelsState {
+interface TamilChannelsSnapshot {
   channels: TamilChannel[];
   total: number;
   verifiedCount: number;
@@ -24,72 +24,148 @@ interface TamilChannelsState {
   } | null;
 }
 
-export function useTamilChannels(options: UseTamilChannelsOptions = {}) {
-  const { category = "all", query = "", autoRefresh = false } = options;
+const CLIENT_CACHE_TTL_MS = 60_000;
 
-  const [state, setState] = useState<TamilChannelsState>({
-    channels: [],
-    total: 0,
-    verifiedCount: 0,
-    loading: true,
-    refreshing: false,
+const EMPTY_SNAPSHOT: TamilChannelsSnapshot = Object.freeze({
+  channels: [],
+  total: 0,
+  verifiedCount: 0,
+  loading: true,
+  refreshing: false,
+  error: null,
+  lastUpdated: null,
+  stats: null,
+});
+
+interface StoreEntry {
+  state: TamilChannelsSnapshot;
+  listeners: Set<() => void>;
+  inFlight: Promise<void> | null;
+  fetchedAt: number;
+}
+
+const stores = new Map<string, StoreEntry>();
+
+function getStoreKey(category: string, query: string): string {
+  return `${category.toLowerCase()}::${query.trim().toLowerCase()}`;
+}
+
+function getEntry(key: string): StoreEntry {
+  let entry = stores.get(key);
+  if (!entry) {
+    entry = {
+      state: { ...EMPTY_SNAPSHOT },
+      listeners: new Set(),
+      inFlight: null,
+      fetchedAt: 0,
+    };
+    stores.set(key, entry);
+  }
+  return entry;
+}
+
+function setEntryState(entry: StoreEntry, patch: Partial<TamilChannelsSnapshot>) {
+  entry.state = { ...entry.state, ...patch };
+  for (const listener of entry.listeners) listener();
+}
+
+async function fetchStoreKey(category: string, query: string, force = false): Promise<void> {
+  const key = getStoreKey(category, query);
+  const entry = getEntry(key);
+
+  const isFresh =
+    entry.fetchedAt > 0 &&
+    Date.now() - entry.fetchedAt < CLIENT_CACHE_TTL_MS &&
+    entry.state.channels.length > 0;
+
+  if (isFresh && !force) return;
+  if (entry.inFlight) return entry.inFlight;
+
+  setEntryState(entry, {
+    loading: entry.state.channels.length === 0,
+    refreshing: entry.state.channels.length > 0,
     error: null,
-    lastUpdated: null,
-    stats: null,
   });
 
-  const fetchChannels = useCallback(
-    async (force = false) => {
-      try {
-        const params = new URLSearchParams();
-        if (query) params.set("q", query);
-        if (category && category !== "all") params.set("category", category);
-        if (force) params.set("force", "true");
+  entry.inFlight = (async () => {
+    try {
+      const params = new URLSearchParams({ fields: "summary" });
+      if (query) params.set("q", query);
+      if (category && category !== "all") params.set("category", category);
+      if (force) params.set("force", "true");
 
-        const res = await fetch(`/api/tamil/channels?${params.toString()}`);
-        if (!res.ok) {
-          throw new Error(`Failed to load Tamil channels (HTTP ${res.status})`);
-        }
-
-        const data = await res.json();
-        setState((prev) => ({
-          channels: data.channels || [],
-          total: data.total || 0,
-          verifiedCount: data.verifiedCount || 0,
-          loading: false,
-          refreshing: false,
-          error: null,
-          lastUpdated: data.lastUpdated || Date.now(),
-          stats: data.stats || null,
-        }));
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Unable to load Tamil channels";
-        setState((prev) => ({
-          ...prev,
-          loading: false,
-          refreshing: false,
-          error: prev.channels.length > 0 ? null : message,
-        }));
+      const res = await fetch(`/api/tamil/channels?${params.toString()}`);
+      if (!res.ok) {
+        throw new Error(`Failed to load Tamil channels (HTTP ${res.status})`);
       }
+
+      const data = await res.json();
+      entry.fetchedAt = Date.now();
+      setEntryState(entry, {
+        channels: data.channels || [],
+        total: data.total || 0,
+        verifiedCount: data.verifiedCount || 0,
+        loading: false,
+        refreshing: false,
+        error: null,
+        lastUpdated: data.lastUpdated || Date.now(),
+        stats: data.stats || null,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unable to load Tamil channels";
+      setEntryState(entry, {
+        loading: false,
+        refreshing: false,
+        error: entry.state.channels.length > 0 ? null : message,
+      });
+    } finally {
+      entry.inFlight = null;
+    }
+  })();
+
+  return entry.inFlight;
+}
+
+/**
+ * Shared singleton store hook for verified Tamil channels.
+ * Multiple components/pages mounting concurrently deduplicate into ONE network request.
+ */
+export function useTamilChannels(options: UseTamilChannelsOptions = {}) {
+  const { category = "all", query = "", autoRefresh = false } = options;
+  const key = getStoreKey(category, query);
+
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const entry = getEntry(key);
+      entry.listeners.add(listener);
+      return () => entry.listeners.delete(listener);
     },
-    [category, query]
+    [key]
   );
 
+  const getSnapshot = useCallback(() => getEntry(key).state, [key]);
+  const getServerSnapshot = useCallback(() => EMPTY_SNAPSHOT, []);
+
+  const state = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+
   useEffect(() => {
-    setState((prev) => ({ ...prev, loading: prev.channels.length === 0, refreshing: true }));
-    void fetchChannels();
-  }, [fetchChannels]);
+    void fetchStoreKey(category, query, false);
+  }, [category, query]);
 
   useEffect(() => {
     if (!autoRefresh) return;
     const interval = setInterval(() => {
-      void fetchChannels(false);
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        void fetchStoreKey(category, query, false);
+      }
     }, 60 * 1000);
     return () => clearInterval(interval);
-  }, [autoRefresh, fetchChannels]);
+  }, [autoRefresh, category, query]);
+
+  const refresh = useCallback(() => fetchStoreKey(category, query, true), [category, query]);
 
   return {
     ...state,
-    refresh: () => fetchChannels(true),
+    refresh,
   };
 }

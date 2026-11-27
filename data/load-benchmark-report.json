@@ -1,0 +1,149 @@
+{
+  "generatedAt": "2026-11-27T06:15:55.260Z",
+  "environment": {
+    "nodeVersion": "v24.19.0",
+    "cpuModel": "AMD Ryzen 5 5500H with Radeon Graphics         ",
+    "cpuCores": 8,
+    "totalSystemMemoryGB": 5.9,
+    "target": "http://127.0.0.1:3099",
+    "scopeNote": "Local single-machine Node production benchmark up to 1,000 concurrent simulated clients. Distributed 5,000 / 10,000 VU validation must run via load-tests/k6/k6-staged-load.js on Grafana Cloud k6."
+  },
+  "healthBefore": {
+    "status": "ok",
+    "uptimeSeconds": 18,
+    "timestamp": 1795760122550,
+    "memory": {
+      "rssMB": 159,
+      "heapUsedMB": 84.8,
+      "heapTotalMB": 92.2
+    },
+    "databasePool": {
+      "configured": false,
+      "mode": "snapshot+cache",
+      "poolMaxPerInstance": 10,
+      "idleTimeoutMs": 20000,
+      "connectionTimeoutMs": 5000,
+      "statementTimeoutMs": 8000,
+      "pgBouncerTransactionMode": false
+    },
+    "rateLimiter": {
+      "activeBuckets": 8,
+      "maxBuckets": 15000
+    },
+    "cache": {
+      "hasData": true,
+      "channelCount": 11542,
+      "lastFetchedAt": 1795760111462,
+      "ageMs": 11088,
+      "distributedCache": {
+        "l1Entries": 4,
+        "maxL1Entries": 250,
+        "inFlightRefreshes": 0,
+        "redisConfigured": false,
+        "redisCircuitOpen": false
+      }
+    }
+  },
+  "healthAfter": {
+    "status": "ok",
+    "uptimeSeconds": 51,
+    "timestamp": 1795760155258,
+    "memory": {
+      "rssMB": 529.6,
+      "heapUsedMB": 361.8,
+      "heapTotalMB": 451.1
+    },
+    "databasePool": {
+      "configured": false,
+      "mode": "snapshot+cache",
+      "poolMaxPerInstance": 10,
+      "idleTimeoutMs": 20000,
+      "connectionTimeoutMs": 5000,
+      "statementTimeoutMs": 8000,
+      "pgBouncerTransactionMode": false
+    },
+    "rateLimiter": {
+      "activeBuckets": 1170,
+      "maxBuckets": 15000
+    },
+    "cache": {
+      "hasData": true,
+      "channelCount": 11542,
+      "lastFetchedAt": 1795760111462,
+      "ageMs": 43796,
+      "distributedCache": {
+        "l1Entries": 4,
+        "maxL1Entries": 250,
+        "inFlightRefreshes": 0,
+        "redisConfigured": false,
+        "redisCircuitOpen": false
+      }
+    }
+  },
+  "stages": [
+    {
+      "stage": "stage_100_concurrent",
+      "concurrency": 100,
+      "totalRequests": 1500,
+      "elapsedSeconds": 6.27,
+      "rps": 239.1,
+      "totalMBTransferred": 89.23,
+      "statuses": {
+        "200": 1500
+      },
+      "errorRatePercent": 0,
+      "latencyMs": {
+        "min": 31,
+        "avg": 402.97,
+        "p50": 401.16,
+        "p95": 492.64,
+        "p99": 519.42,
+        "max": 543.14
+      }
+    },
+    {
+      "stage": "stage_500_concurrent",
+      "concurrency": 500,
+      "totalRequests": 3000,
+      "elapsedSeconds": 12.2,
+      "rps": 245.9,
+      "totalMBTransferred": 178.45,
+      "statuses": {
+        "200": 3000
+      },
+      "errorRatePercent": 0,
+      "latencyMs": {
+        "min": 181.24,
+        "avg": 1844.51,
+        "p50": 1796.97,
+        "p95": 2848.37,
+        "p99": 2894.91,
+        "max": 2902.21
+      }
+    },
+    {
+      "stage": "stage_1000_concurrent",
+      "concurrency": 1000,
+      "totalRequests": 4000,
+      "elapsedSeconds": 13.23,
+      "rps": 302.3,
+      "totalMBTransferred": 237.94,
+      "statuses": {
+        "200": 4000
+      },
+      "errorRatePercent": 0,
+      "latencyMs": {
+        "min": 175.71,
+        "avg": 2887.46,
+        "p50": 3253.81,
+        "p95": 3363.19,
+        "p99": 3393.32,
+        "max": 3427.37
+      }
+    }
+  ],
+  "rateLimitVerification": {
+    "200": 240,
+    "429": 60
+  }
+}

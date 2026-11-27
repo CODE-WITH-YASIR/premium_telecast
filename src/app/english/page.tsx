@@ -16,6 +16,7 @@ import {
 import { useEnglishChannels } from "@/hooks/useEnglishChannels";
 import { useDebounce } from "@/hooks/useDebounce";
 import { EnglishChannelCard } from "@/components/english/EnglishChannelCard";
+import { ProgressiveGrid } from "@/components/ui/ProgressiveGrid";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/States";
 import type { EnglishCategory } from "@/lib/english/types";
@@ -279,11 +280,14 @@ export default function EnglishTvPage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {channels.map((channel) => (
-                <EnglishChannelCard key={channel.id} channel={channel} />
-              ))}
-            </div>
+            <ProgressiveGrid
+              items={channels}
+              keyExtractor={(channel) => channel.id}
+              renderItem={(channel) => <EnglishChannelCard channel={channel} />}
+              initialCount={24}
+              batchSize={24}
+              className="grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+            />
           </div>
         )}
       </div>

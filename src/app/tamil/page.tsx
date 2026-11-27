@@ -17,6 +17,7 @@ import {
 import { useTamilChannels } from "@/hooks/useTamilChannels";
 import { useDebounce } from "@/hooks/useDebounce";
 import { TamilChannelCard } from "@/components/tamil/TamilChannelCard";
+import { ProgressiveGrid } from "@/components/ui/ProgressiveGrid";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/States";
 import type { TamilCategory } from "@/lib/tamil/types";
@@ -265,11 +266,14 @@ export default function TamilTvPage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {channels.map((channel) => (
-                <TamilChannelCard key={channel.id} channel={channel} />
-              ))}
-            </div>
+            <ProgressiveGrid
+              items={channels}
+              keyExtractor={(channel) => channel.id}
+              renderItem={(channel) => <TamilChannelCard channel={channel} />}
+              initialCount={24}
+              batchSize={24}
+              className="grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+            />
           </div>
         )}
       </div>

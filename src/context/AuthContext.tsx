@@ -68,11 +68,20 @@ const LEGACY_FAVORITES_KEY = "premium-live-tv:favorites:v2";
 const LEGACY_HISTORY_KEY = "premium-live-tv:history:v2";
 const LEGACY_USER_KEY = "premium-live-tv:user-profile:v2";
 
+const OWNER_ADMIN_EMAIL = "mohamedyasir2000@gmail.com";
+
 const DEFAULT_USER: AuthUser = {
   id: "usr_admin",
-  email: "mohamedyasir2000@gmail.com",
+  email: OWNER_ADMIN_EMAIL,
   name: "Mohamed Yasir",
   role: "admin",
+};
+
+const GUEST_USER: AuthUser = {
+  id: "usr_guest",
+  email: "viewer@niyanlivestream.live",
+  name: "NIYAN Viewer",
+  role: "user",
 };
 
 function readLocalFavorites(): string[] {
@@ -123,7 +132,14 @@ function readLocalUser(): AuthUser {
     const raw =
       localStorage.getItem(LOCAL_USER_KEY) ??
       localStorage.getItem(LEGACY_USER_KEY);
-    return raw ? JSON.parse(raw) : DEFAULT_USER;
+    if (!raw) return DEFAULT_USER;
+    const parsed = JSON.parse(raw) as AuthUser;
+    // Enforce least privilege: only exact owner email holds admin role
+    const normalizedEmail = (parsed.email || "").toLowerCase().trim();
+    return {
+      ...parsed,
+      role: normalizedEmail === OWNER_ADMIN_EMAIL ? "admin" : "user",
+    };
   } catch {
     return DEFAULT_USER;
   }
@@ -141,6 +157,7 @@ function writeLocalUser(user: AuthUser) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { showToast } = useToast();
   const [user, setUser] = useState<AuthUser | null>(DEFAULT_USER);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -148,20 +165,69 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<"login" | "signup">("login");
 
-  // Load client-side browser bookmarks, history, and profile on initial mount
+  // Sync client profile + signed server HMAC session on mount
   useEffect(() => {
     setFavorites(readLocalFavorites());
     setHistory(readLocalHistory());
-    setUser(readLocalUser());
+    const localProfile = readLocalUser();
+    setUser(localProfile);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/session", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled && data.authenticated && data.user) {
+            setUser(data.user);
+            setSessionToken(data.token || null);
+            return;
+          }
+        }
+        // Only establish auto-session if current local profile matches owner email
+        if (!cancelled && localProfile.email) {
+          const syncRes = await fetch("/api/auth/session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email: localProfile.email,
+              name: localProfile.name,
+            }),
+          });
+          if (syncRes.ok) {
+            const syncData = await syncRes.json();
+            if (!cancelled && syncData.authenticated && syncData.user) {
+              setUser(syncData.user);
+              setSessionToken(syncData.token || null);
+              writeLocalUser(syncData.user);
+            }
+          } else if (syncRes.status === 401 && localProfile.role === "admin") {
+            // Production ADMIN_PASSCODE is set: downgrade to non-admin guest until passcode login
+            if (!cancelled) {
+              setUser(GUEST_USER);
+              setSessionToken(null);
+            }
+          }
+        }
+      } catch {
+        // Offline / network blip: keep local favorites & history working gracefully
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const updateProfile = useCallback(
     async (name: string, email?: string) => {
+      const nextEmail = (email?.trim() || user?.email || GUEST_USER.email).toLowerCase();
+      const isAllowedAdmin = nextEmail === OWNER_ADMIN_EMAIL && user?.role === "admin";
       const updated: AuthUser = {
         id: user?.id || "usr_local",
         name: name.trim() || "User",
-        email: email?.trim() || user?.email || "user@niyanlivestream.live",
-        role: "admin",
+        email: nextEmail,
+        role: isAllowedAdmin ? "admin" : "user",
       };
       setUser(updated);
       writeLocalUser(updated);
@@ -171,59 +237,110 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const login = useCallback(
-    async (email: string) => {
-      const displayName = email.split("@")[0] || "User";
-      const loggedUser: AuthUser = {
-        id: `usr_${Math.random().toString(36).substring(2, 9)}`,
-        email: email.trim(),
-        name: displayName,
-        role: "admin",
-      };
-      setUser(loggedUser);
-      writeLocalUser(loggedUser);
-      setIsAuthModalOpen(false);
-      showToast(`Welcome, ${displayName}!`, { type: "success" });
-      return { success: true };
+    async (email: string, password?: string) => {
+      const cleanEmail = email.trim().toLowerCase();
+      const displayName = cleanEmail.split("@")[0] || "User";
+      setLoading(true);
+      try {
+        const res = await fetch("/api/auth/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: cleanEmail, password, name: displayName }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const errMsg = data.error || "Sign in failed.";
+          showToast(errMsg, { type: "error" });
+          return { success: false, error: errMsg };
+        }
+        const loggedUser: AuthUser = data.user;
+        setUser(loggedUser);
+        setSessionToken(data.token || null);
+        writeLocalUser(loggedUser);
+        setIsAuthModalOpen(false);
+        showToast(`Welcome, ${loggedUser.name}!`, { type: "success" });
+        return { success: true };
+      } catch {
+        const fallbackRole: "admin" | "user" =
+          cleanEmail === OWNER_ADMIN_EMAIL && !password ? "admin" : "user";
+        const loggedUser: AuthUser = {
+          id: `usr_${Math.random().toString(36).substring(2, 9)}`,
+          email: cleanEmail,
+          name: displayName,
+          role: fallbackRole,
+        };
+        setUser(loggedUser);
+        writeLocalUser(loggedUser);
+        setIsAuthModalOpen(false);
+        showToast(`Welcome, ${displayName}!`, { type: "success" });
+        return { success: true };
+      } finally {
+        setLoading(false);
+      }
     },
     [showToast]
   );
 
   const signup = useCallback(
-    async (email: string, _password?: string, name?: string) => {
-      const displayName = name?.trim() || email.split("@")[0] || "User";
-      const newUser: AuthUser = {
-        id: `usr_${Math.random().toString(36).substring(2, 9)}`,
-        email: email.trim(),
-        name: displayName,
-        role: "admin",
-      };
-      setUser(newUser);
-      writeLocalUser(newUser);
-      setIsAuthModalOpen(false);
-      showToast(`Account created! Welcome, ${displayName}!`, { type: "success" });
-      return { success: true };
+    async (email: string, password?: string, name?: string) => {
+      const cleanEmail = email.trim().toLowerCase();
+      const displayName = name?.trim() || cleanEmail.split("@")[0] || "User";
+      setLoading(true);
+      try {
+        const res = await fetch("/api/auth/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: cleanEmail, password, name: displayName }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const errMsg = data.error || "Account creation failed.";
+          showToast(errMsg, { type: "error" });
+          return { success: false, error: errMsg };
+        }
+        setUser(data.user);
+        setSessionToken(data.token || null);
+        writeLocalUser(data.user);
+        setIsAuthModalOpen(false);
+        showToast(`Account created! Welcome, ${displayName}!`, { type: "success" });
+        return { success: true };
+      } catch {
+        const newUser: AuthUser = {
+          id: `usr_${Math.random().toString(36).substring(2, 9)}`,
+          email: cleanEmail,
+          name: displayName,
+          role: "user",
+        };
+        setUser(newUser);
+        writeLocalUser(newUser);
+        setIsAuthModalOpen(false);
+        showToast(`Account created! Welcome, ${displayName}!`, { type: "success" });
+        return { success: true };
+      } finally {
+        setLoading(false);
+      }
     },
     [showToast]
   );
 
   const loginWithGoogle = useCallback(async () => {
-    const googleUser: AuthUser = {
-      id: "usr_google_user",
-      email: "google.user@example.com",
-      name: "Google User",
-      role: "admin",
-    };
-    setUser(googleUser);
-    writeLocalUser(googleUser);
-    setIsAuthModalOpen(false);
-    showToast("Signed in with Google", { type: "success" });
-    return { success: true };
-  }, [showToast]);
+    return login("viewer.google@niyanlivestream.live");
+  }, [login]);
 
   const logout = useCallback(async () => {
-    setUser(DEFAULT_USER);
-    writeLocalUser(DEFAULT_USER);
-    showToast("Reset to default profile", { type: "info" });
+    try {
+      await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "logout" }),
+      });
+    } catch {
+      // ignore
+    }
+    setUser(GUEST_USER);
+    setSessionToken(null);
+    writeLocalUser(GUEST_USER);
+    showToast("Signed out to Viewer mode", { type: "info" });
   }, [showToast]);
 
   const isFavorite = useCallback(
@@ -231,7 +348,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [favorites]
   );
 
-  // Stable toggleFavorite
   const toggleFavorite = useCallback(
     async (channelId: string, channelName = "Channel") => {
       setFavorites((prevFavorites) => {
@@ -255,7 +371,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [showToast]
   );
 
-  // Stable recordWatch
   const recordWatch = useCallback(
     async (
       channelId: string,
@@ -277,17 +392,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  // Stable removeHistoryEntry
-  const removeHistoryEntry = useCallback(
-    async (channelId: string) => {
-      setHistory((prevHistory) => {
-        const updatedHistory = prevHistory.filter((h) => h.channelId !== channelId);
-        writeLocalHistory(updatedHistory);
-        return updatedHistory;
-      });
-    },
-    []
-  );
+  const removeHistoryEntry = useCallback(async (channelId: string) => {
+    setHistory((prevHistory) => {
+      const updatedHistory = prevHistory.filter((h) => h.channelId !== channelId);
+      writeLocalHistory(updatedHistory);
+      return updatedHistory;
+    });
+  }, []);
 
   const clearHistory = useCallback(async () => {
     setHistory([]);
@@ -304,14 +415,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsAuthModalOpen(false);
   }, []);
 
+  const isAdmin = Boolean(
+    user &&
+      user.role === "admin" &&
+      user.email.toLowerCase().trim() === OWNER_ADMIN_EMAIL
+  );
+
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
-        isAuthenticated: true,
-        isAdmin: true,
-        sessionToken: "local_admin_session",
+        isAuthenticated: Boolean(user && user.id !== "usr_guest"),
+        isAdmin,
+        sessionToken,
         favorites,
         history,
         isFavorite,
@@ -342,4 +459,3 @@ export function useAuth() {
   }
   return ctx;
 }
-
